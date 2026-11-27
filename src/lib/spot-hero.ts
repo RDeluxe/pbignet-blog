@@ -155,6 +155,8 @@ export interface SpotHeroOptions {
   /** point focal du recadrage, 0..1. Ne déforme jamais : ne fait que panner. */
   focalX: number
   focalY: number
+  /** playback rate of the cover's video (`video.dvid`), if it has one. 1 = as encoded. */
+  speed: number
 }
 
 export interface SpotHeroHandle {
@@ -189,6 +191,7 @@ const DEFAULTS: SpotHeroOptions = {
   groundLift: 0,
   focalX: 0.5,
   focalY: 0.5,
+  speed: 1,
 }
 
 // matrice de seuils Bayer 8×8 ordonnée, normalisée sur 0..1
@@ -268,16 +271,30 @@ function chromaDir(hex: string): [number, number, number] {
 /**
  * Monte le moteur sur un conteneur qui doit contenir `img.dsrc` et `canvas.dither-canvas`.
  * Sans l'un des deux, renvoie un handle inerte plutôt que de jeter.
+ *
+ * Video (opt-in): a `video.dvid` in the container, its source in `data-src`, becomes the
+ * engine's source once it plays. Nothing is fetched before the cover is on screen, nor
+ * ever in reduced motion; until the first frame plays, and if it never does, the still
+ * `img.dsrc` is screened as usual. The video is sampled again at each rendered frame, so
+ * it moves at `fps` images per second, and it pauses with the loop off screen. Holes in
+ * the screen (`keepSharp`, `photo` zones) show the still, not the video.
  */
 export function mount(container: HTMLElement, opts: Partial<SpotHeroOptions> = {}): SpotHeroHandle {
   const img = container.querySelector<HTMLImageElement>('img.dsrc')
   const canvas = container.querySelector<HTMLCanvasElement>('canvas.dither-canvas')
   if (!img || !canvas)
     return { update: () => {}, destroy: () => {} }
+  const video = container.querySelector<HTMLVideoElement>('video.dvid')
 
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
   const P: SpotHeroOptions = { ...DEFAULTS, ...opts }
   let dir = chromaDir(P.keepColor)
+
+  // the frame the engine samples: the video once it plays, the still before and without it
+  let fromVideo = false
+  let videoRequested = false
+  // the low-resolution sampling canvas, kept between builds: the video resamples every frame
+  let sampler: CanvasRenderingContext2D | null = null
 
   let src: Uint8ClampedArray | null = null
   // le topo (canvas.topo-on) vit AU-DESSUS du canvas dither : en keepSharp, ses traits
@@ -291,6 +308,7 @@ export function mount(container: HTMLElement, opts: Partial<SpotHeroOptions> = {
   let builtCell = 0
   let builtFocalX = 0.5
   let builtFocalY = 0.5
+  let builtFromVideo = false
   // masque rasterisé (1 octet par cellule) et cover-fit qui l'a placé
   let mask: Uint8Array | null = null
   // treated zones (`photo`, `dither`): per cell, 1 + the zone's index in `zones`, 0 = none
@@ -305,9 +323,41 @@ export function mount(container: HTMLElement, opts: Partial<SpotHeroOptions> = {
   let visible = false
   let alive = true
 
+  /** what is sampled, and its natural size: the playing video, else the still */
+  function media(): { el: CanvasImageSource, w: number, h: number } | null {
+    if (fromVideo && video && video.videoWidth)
+      return { el: video, w: video.videoWidth, h: video.videoHeight }
+    if (img!.naturalWidth)
+      return { el: img!, w: img!.naturalWidth, h: img!.naturalHeight }
+    return null
+  }
+
+  /** draws the current frame of the source into the grid; `src` stays null if it is not decoded yet */
+  function sample(el: CanvasImageSource, dx: number, dy: number, dw: number, dh: number): void {
+    const o = sampler!
+    try {
+      o.drawImage(el, dx, dy, dw, dh)
+      const data = o.getImageData(0, 0, lw, lh).data
+      // une image pas encore décodée donne un buffer entièrement transparent
+      let opaque = false
+      for (let a = 3; a < data.length; a += 4) {
+        if (data[a] !== 0) {
+          opaque = true
+          break
+        }
+      }
+      src = opaque ? data : null
+    }
+    catch {
+      // canvas taint (image cross-origin) : on renonce sans casser la page
+      src = null
+    }
+  }
+
   /** échantillonne la photo dans une grille basse résolution (1 px = 1 cellule) */
   function build(): void {
-    if (!img!.naturalWidth) {
+    const m = media()
+    if (!m) {
       src = null
       return
     }
@@ -316,18 +366,17 @@ export function mount(container: HTMLElement, opts: Partial<SpotHeroOptions> = {
     lw = Math.max(1, Math.floor(cw / P.cell))
     lh = Math.max(1, Math.floor(ch / P.cell))
 
-    const off = document.createElement('canvas')
-    off.width = lw
-    off.height = lh
-    const o = off.getContext('2d')
-    if (!o) {
+    sampler ??= document.createElement('canvas').getContext('2d')
+    if (!sampler) {
       src = null
       return
     }
+    sampler.canvas.width = lw
+    sampler.canvas.height = lh
 
     // cover-fit : le ratio est TOUJOURS préservé ; focalX/focalY ne pannent que l'axe
     // qui a du mou. Changer la hauteur du hero recadre, ça n'écrase jamais l'image.
-    const ir = img!.naturalWidth / img!.naturalHeight
+    const ir = m.w / m.h
     const br = lw / lh
     // le ratio est TOUJOURS préservé ; seul l'axe qui a du mou est panné
     let dw: number
@@ -347,28 +396,9 @@ export function mount(container: HTMLElement, opts: Partial<SpotHeroOptions> = {
       dy = (lh - dh) * P.focalY
     }
 
-    try {
-      o.drawImage(img!, dx, dy, dw, dh)
-      const data = o.getImageData(0, 0, lw, lh).data
-      // une image pas encore décodée donne un buffer entièrement transparent
-      let opaque = false
-      for (let a = 3; a < data.length; a += 4) {
-        if (data[a] !== 0) {
-          opaque = true
-          break
-        }
-      }
-      if (!opaque) {
-        src = null
-        return
-      }
-      src = data
-    }
-    catch {
-      // canvas taint (image cross-origin) : on renonce sans casser la page
-      src = null
+    sample(m.el, dx, dy, dw, dh)
+    if (!src)
       return
-    }
 
     fit = { dx, dy, dw, dh }
     // the img under the canvas shows through its holes (photo zones, keepSharp): it must
@@ -383,6 +413,7 @@ export function mount(container: HTMLElement, opts: Partial<SpotHeroOptions> = {
     builtCell = P.cell
     builtFocalX = P.focalX
     builtFocalY = P.focalY
+    builtFromVideo = fromVideo
   }
 
   /**
@@ -627,15 +658,45 @@ export function mount(container: HTMLElement, opts: Partial<SpotHeroOptions> = {
 
   /** rebuild si la géométrie a changé, puis rend une image */
   function draw(): void {
-    if (!src || builtCell !== P.cell || builtFocalX !== P.focalX || builtFocalY !== P.focalY)
+    if (!src || builtCell !== P.cell || builtFocalX !== P.focalX || builtFocalY !== P.focalY || builtFromVideo !== fromVideo)
       build()
+    // a playing video is a new frame each time: resample it into the same grid
+    else if (fromVideo && fit)
+      sample(video!, fit.dx, fit.dy, fit.dw, fit.dh)
     if (src)
       render()
   }
 
   /** true si la trame doit s'animer : sinon une seule image suffit */
   function animated(): boolean {
-    return !reduced && P.boil > 0
+    return !reduced && (P.boil > 0 || fromVideo)
+  }
+
+  /** the video is fetched on the first time the cover is on screen, never in reduced motion */
+  function playVideo(): void {
+    if (!video || reduced)
+      return
+    if (!videoRequested && video.dataset.src) {
+      videoRequested = true
+      video.src = video.dataset.src
+    }
+    if (videoRequested)
+      video.play().catch(() => {})
+  }
+
+  const onPlaying = (): void => {
+    video!.playbackRate = P.speed
+    if (fromVideo)
+      return
+    fromVideo = true
+    draw()
+    if (visible)
+      start()
+  }
+  // a video that fails leaves the still in place
+  const onVideoError = (): void => {
+    fromVideo = false
+    draw()
   }
 
   function frame(now: number): void {
@@ -670,11 +731,18 @@ export function mount(container: HTMLElement, opts: Partial<SpotHeroOptions> = {
   // la boucle ne tourne que quand le hero est à l'écran
   const io = new IntersectionObserver((entries) => {
     visible = entries.some(e => e.isIntersecting)
-    if (visible)
+    if (visible) {
+      playVideo()
       start()
-    else stop()
+    }
+    else {
+      video?.pause()
+      stop()
+    }
   }, { rootMargin: '60px' })
   io.observe(container)
+  video?.addEventListener('playing', onPlaying)
+  video?.addEventListener('error', onVideoError)
 
   const onLoad = (): void => {
     build()
@@ -704,6 +772,8 @@ export function mount(container: HTMLElement, opts: Partial<SpotHeroOptions> = {
       Object.assign(P, next)
       if (next.keepColor != null)
         dir = chromaDir(P.keepColor)
+      if (next.speed != null && video)
+        video.playbackRate = P.speed
       topoMaskDirty = true
       if (geometryChanged)
         build()
@@ -724,6 +794,9 @@ export function mount(container: HTMLElement, opts: Partial<SpotHeroOptions> = {
       img.style.objectPosition = ''
       img.removeEventListener('load', onLoad)
       window.removeEventListener('resize', onResize)
+      video?.pause()
+      video?.removeEventListener('playing', onPlaying)
+      video?.removeEventListener('error', onVideoError)
     },
   }
 }

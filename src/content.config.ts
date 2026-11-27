@@ -59,10 +59,8 @@ const spotRecipe = z.object({
  * `CoverSlot.astro` assemble le bon composant. Ajouter un hero = un membre d'union
  * ici + une branche dans CoverSlot.
  */
-const popColorCover = z.object({
-  kind: z.literal('pop-color').default('pop-color'),
-  /** source EN COULEUR, jamais un PNG déjà dithéré — cf. `public/photos/source/` */
-  src: z.string(),
+/** what every cover shares: its words and their art-directed placement (cf. HeroPopColor) */
+const coverLayout = z.object({
   alt: z.string(),
   /** le mot de couverture. À défaut, le titre de l'article. */
   word: z.string().optional(),
@@ -77,10 +75,33 @@ const popColorCover = z.object({
   titleInk: z.enum(['light', 'dark']).optional(),
   height: z.string().optional(),
   focal: z.object({ x: z.number(), y: z.number() }).partial().optional(),
+})
+
+const popColorCover = coverLayout.extend({
+  kind: z.literal('pop-color'),
+  /** source EN COULEUR, jamais un PNG déjà dithéré — cf. `public/photos/source/` */
+  src: z.string(),
   spot: spotRecipe.optional(),
 })
 
-const cover = popColorCover // z.discriminatedUnion('kind', [...]) dès le deuxième hero
+/**
+ * The screened video cover (HeroVideoDither): a short muted loop, screened frame by frame
+ * by the same engine. Unlike pop-color, nothing pops by default (`spot.pop` is `false`).
+ */
+const videoDitherCover = coverLayout.extend({
+  kind: z.literal('video-dither'),
+  /** the loop: a short H.264 MP4 without sound, never shown as is */
+  video: z.string(),
+  /**
+   * the still, in colour: the video's first frame, so nothing jumps when the video starts.
+   * Shown before the video plays, in reduced motion, and the post's share image.
+   */
+  src: z.string(),
+  /** the screen; `speed` is the video's playback rate, `fps` the screened frames per second */
+  spot: spotRecipe.extend({ speed: z.number().optional() }).optional(),
+})
+
+const cover = z.discriminatedUnion('kind', [popColorCover, videoDitherCover])
 
 const writing = defineCollection({
   loader: glob({ pattern: '**/*.{md,mdoc}', base: './src/content/writing' }),

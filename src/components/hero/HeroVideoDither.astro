@@ -1,0 +1,47 @@
+---
+/**
+ * HeroVideoDither — the screened video cover: a short muted loop, screened frame by frame
+ * with the blog's dither, the same way HeroPopColor screens a photo.
+ *
+ * Not a second hero: the layout, the title placement and the engine are HeroPopColor's
+ * (`src/lib/spot-hero.ts` samples the video when the container has one). What this cover
+ * adds is the video, and its own default: nothing pops (`pop: false`), the whole frame is
+ * screened. A recipe can still turn the colour selection back on.
+ *
+ * The video is never shown as is. Nothing is fetched before the cover is on screen, and
+ * nothing at all in reduced motion: until the video plays, and without motion, the still
+ * (`photo`) is screened the same way. The still must be the video's first frame, in colour,
+ * so nothing jumps when the video starts:
+ *   ffmpeg -i loop.mp4 -frames:v 1 -q:v 3 loop.jpg
+ * The loop: H.264 MP4, no sound track, `+faststart`, a few seconds, 640 px wide. The engine
+ * samples one pixel per cell (640 cells at 1920 px, cell 3), and downscaling a bigger frame
+ * every frame costs: 720p doubles the frame time on a mid-range phone.
+ *   ffmpeg -i flow.mp4 -vf scale=640:-2 -c:v libx264 -preset slow -crf 28 -an -movflags +faststart loop.mp4
+ */
+import type { SpotRecipe } from './HeroPopColor.astro'
+import HeroPopColor from './HeroPopColor.astro'
+
+interface Props {
+  /** the loop */
+  video: string
+  /** the still: the video's first frame, in colour */
+  photo: { src: string, alt: string }
+  title: string
+  kicker?: string
+  place?: string
+  method?: string
+  vcap?: string
+  cue?: boolean
+  titleX?: string
+  titleY?: string
+  titleYMobile?: string
+  titleInk?: 'light' | 'dark'
+  height?: string
+  focal?: { x?: number, y?: number }
+  spot?: SpotRecipe
+}
+
+const { spot = {}, ...rest } = Astro.props
+---
+
+<HeroPopColor {...rest} spot={{ pop: false, ...spot }} />

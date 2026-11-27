@@ -9,6 +9,7 @@
  */
 import type { CollectionEntry } from 'astro:content'
 import HeroPopColor from './HeroPopColor.astro'
+import HeroVideoDither from './HeroVideoDither.astro'
 
 interface Props {
   cover: NonNullable<CollectionEntry<'writing'>['data']['cover']>
@@ -21,6 +22,25 @@ const { cover, fallbackTitle } = Astro.props
 
 {cover.kind === 'pop-color' && (
   <HeroPopColor
+    photo={{ src: cover.src, alt: cover.alt }}
+    title={cover.word ?? fallbackTitle}
+    kicker={cover.kicker}
+    place={cover.place}
+    method={cover.method}
+    vcap={cover.vcap}
+    titleX={cover.titleX}
+    titleY={cover.titleY}
+    titleYMobile={cover.titleYMobile}
+    titleInk={cover.titleInk}
+    height={cover.height}
+    focal={cover.focal}
+    spot={cover.spot}
+  />
+)}
+
+{cover.kind === 'video-dither' && (
+  <HeroVideoDither
+    video={cover.video}
     photo={{ src: cover.src, alt: cover.alt }}
     title={cover.word ?? fallbackTitle}
     kicker={cover.kicker}
