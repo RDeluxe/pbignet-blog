@@ -155,11 +155,15 @@ if (panel) {
   })
 
   const fold = panel.querySelector<HTMLButtonElement>('.vt-fold')!
-  fold.addEventListener('click', () => {
-    const open = panel.classList.toggle('vt-folded') === false
+  function setOpen(open: boolean): void {
+    panel!.classList.toggle('vt-folded', !open)
     fold.setAttribute('aria-expanded', String(open))
     fold.textContent = open ? 'Replier' : 'Déplier'
-  })
+  }
+  fold.addEventListener('click', () => setOpen(panel.classList.contains('vt-folded')))
+  // on a phone the open panel hides the cover it sets: it starts folded
+  if (window.matchMedia('(max-width: 720px)').matches)
+    setOpen(false)
 
   render()
 }
