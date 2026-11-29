@@ -1,0 +1,46 @@
+---
+/**
+ * The cover tool's choice of hero type: one link per type, each its own page
+ * (`/ds/cover-frames/<type>`), the current one marked. A designer's tool: zero radius,
+ * no shadow, literals for its internal values (PIPELINE §4.7), as in SpotTweaks.
+ */
+interface Props {
+  types: { href: string, label: string }[]
+  current: string
+}
+const { types, current } = Astro.props
+---
+
+<nav class="hts" aria-label="Type de hero">
+  <span class="hts-lbl">Type de hero</span>
+  {types.map(t => (
+    <a href={t.href} aria-current={t.href === current ? 'page' : undefined}>{t.label}</a>
+  ))}
+</nav>
+
+<style>
+  .hts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    padding: 16px var(--gutter) 0;
+    font-family: var(--sans);
+    font-size: 14px;
+  }
+  .hts-lbl {
+    margin-right: 8px;
+    color: var(--ink-3);
+  }
+  .hts a {
+    padding: 6px 12px;
+    border: 1px solid var(--line);
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .hts a:hover,
+  .hts a[aria-current='page'] {
+    border-color: var(--ink);
+    background: var(--paper-2);
+  }
+</style>

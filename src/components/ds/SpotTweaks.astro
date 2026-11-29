@@ -29,6 +29,17 @@
  */
 import { getCollection } from 'astro:content'
 
+interface Props {
+  /**
+   * On the cover tool (`/ds/cover-frames`): the fields of the post's cover the panel does not
+   * set. The recipe is then the post's whole `cover:` block, the frames of a framed cover
+   * included, ready to paste into its frontmatter; the page keeps its own state, and has no
+   * Save (it would write a pop-color block).
+   */
+  cover?: { kind: 'pop-color' | 'video-dither', src: string, alt: string, video?: string }
+}
+const { cover } = Astro.props
+
 /* une cover par photo : les traductions partagent la leur */
 const covers = new Map<string, { label: string, src: string, recipe: Record<string, unknown> }>()
 for (const post of await getCollection('writing')) {
@@ -47,6 +58,7 @@ for (const post of await getCollection('writing')) {
       titleY: c.titleY,
       titleYMobile: c.titleYMobile,
       titleInk: c.titleInk,
+      titleScale: c.titleScale,
       height: c.height,
     },
   })
@@ -67,7 +79,7 @@ const posts = import.meta.env.DEV
   : []
 ---
 
-<aside class="tw-panel tw-hidden" id="tw-panel" aria-label="Tweak panel" data-covers={JSON.stringify([...covers.values()])}>
+<aside class="tw-panel tw-hidden" id="tw-panel" aria-label="Tweak panel" data-covers={JSON.stringify([...covers.values()])} data-cover={cover && JSON.stringify(cover)}>
   <header class="tw-head">
     <span class="ttl">Tweaks</span>
     <button class="tw-x" id="tw-close" type="button" aria-label="Hide panel" title="Hide (T)">×</button>
@@ -82,7 +94,7 @@ const posts = import.meta.env.DEV
     <textarea id="tw-recipe" readonly spellcheck="false" aria-label="Recipe for HeroPopColor"></textarea>
   </details>
 
-  {import.meta.env.DEV && (
+  {import.meta.env.DEV && !cover && (
     <section class="tw-save" id="tw-save" data-posts={JSON.stringify(posts)} aria-label="Save the recipe into a post">
       <label class="tw-save-row">
         <span>Article</span>
@@ -162,6 +174,10 @@ const posts = import.meta.env.DEV
     /** placement du titre en étroit (≤700px) */
     titleYMobile: number
     titleInk: 'light' | 'dark'
+    /** the title's size, a share of the cover type */
+    titleScale: number
+    /** a framed cover only: the title placed by hand when narrow (its mobile Y), not stacked */
+    titleFree: boolean
   }
 
   type Knob
@@ -181,7 +197,10 @@ const posts = import.meta.env.DEV
   const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches
   /* clé VERSIONNÉE : un état persisté par une version antérieure du panneau ne doit
      jamais s'appliquer — c'est lui qui faisait paraître le mode invert « à l'envers » */
-  const STORAGE_KEY = 'tweaks-ds-hero-pop-color.v3'
+  /** the cover tool's fixed fields (cf. Props), or null on a page of the pop-color editor */
+  const TOOL = JSON.parse(document.getElementById('tw-panel')?.dataset.cover ?? 'null') as { kind: string, src: string, alt: string, video?: string } | null
+  // one state per type of hero: a pop-color's colour means nothing to a framed video
+  const STORAGE_KEY = TOOL ? `tweaks-ds-cover-tool.${TOOL.kind}.${location.pathname}.v1` : 'tweaks-ds-hero-pop-color.v3'
 
   /** a zone in the editor: `off` keeps it in the list but out of the render and the recipe */
   type EdZone = SpotMask & { off?: boolean }
@@ -217,6 +236,8 @@ const posts = import.meta.env.DEV
     titleY?: string
     titleYMobile?: string
     titleInk?: 'light' | 'dark'
+    titleScale?: number
+    titleFree?: boolean
     height?: string
   }
 
@@ -229,6 +250,13 @@ const posts = import.meta.env.DEV
 
   const hero = document.querySelector<HTMLElement & { spotHero?: SpotHeroHandle }>('.post-hero')
   const heroImg = hero?.querySelector<HTMLImageElement>('img.dsrc') ?? null
+  /** a framed cover: the engine, the zones and their overlay live in the image's rectangle */
+  type FramedHero = HTMLElement & {
+    setOwnMasks?: (m: SpotMask[]) => void
+    coverFrames?: () => { frames: { x: number, y: number, w: number, h: number, look?: unknown }[], framesX: number }
+  }
+  const FRAMED = Boolean(hero?.hasAttribute('data-framed'))
+  const box = hero?.querySelector<HTMLElement>('.ph-stage') ?? hero
   const ZONE_HELP = '« + Nouvelle zone », puis clique sur la photo pour poser ses points ; ou « Baguette », puis clique sur une couleur : la zone de cette couleur s\'ajoute, la tolérance règle jusqu\'où elle s\'étend. Dans la liste : la case active ou désactive une zone, le menu choisit son type (In / Out règlent la couleur, Photo garde la photo nette, Dither lui donne sa trame), Arrondi passe le contour en courbe par les mêmes points, Éditer : glisse un point pour le déplacer, clique sur un bord pour ajouter un point, double-clique sur un point pour le retirer ; × supprime la zone.'
   const fade = hero?.nextElementSibling instanceof HTMLElement && hero.nextElementSibling.classList.contains('hero-fade')
     ? hero.nextElementSibling
@@ -252,9 +280,25 @@ const posts = import.meta.env.DEV
     return Number.isFinite(n) ? n : fallback
   }
 
+  /** a variable the cover was mounted with (define:vars writes them inline) */
+  function mounted(name: string): string | undefined {
+    return hero?.style.getPropertyValue(name).trim() || undefined
+  }
+
   function defaultsFromMount(): TweakState {
     const r: CoverRecipe = JSON.parse(hero?.dataset.recipe ?? '{}')
-    return stateFromRecipe(r, initialName, {
+    // the cover tool starts from the title the page placed
+    const title: CoverRecipe = TOOL
+      ? {
+          titleX: mounted('--phTitleX'),
+          titleY: mounted('--phTitleYBase'),
+          titleYMobile: mounted('--phTitleYMobile'),
+          titleScale: Number(mounted('--phTitleScale') ?? 1),
+          titleFree: hero?.hasAttribute('data-title-free'),
+          height: mounted('--phHeight'),
+        }
+      : {}
+    return stateFromRecipe({ ...r, ...title }, initialName, {
       title: hero?.querySelector('.ph-word')?.textContent?.trim() ?? 'Title',
       titleY: 11,
       titleInk: hero?.dataset.titleInk === 'dark' ? 'dark' : 'light',
@@ -292,14 +336,16 @@ const posts = import.meta.env.DEV
       titleY: pct(r.titleY, type.titleY),
       titleYMobile: pct(r.titleYMobile, pct(r.titleY, type.titleY)),
       titleInk: r.titleInk ?? type.titleInk,
+      titleScale: r.titleScale ?? 1,
+      titleFree: r.titleFree ?? false,
     }
   }
 
   const DEFAULTS = defaultsFromMount()
 
   const KNOBS: Knob[] = [
-    { sec: 'Source' },
-    { k: 'image', type: 'image', label: 'Photo' },
+    // the cover tool keeps its page's image: its frames and its video are cut in it
+    ...(TOOL ? [] : [{ sec: 'Source' }, { k: 'image', type: 'image', label: 'Photo' }] as Knob[]),
 
     { sec: 'Selective colour' },
     { k: 'mode', type: 'seg', label: 'Mode', options: [['pop', 'Pop'], ['invert', 'Invert'], ['none', 'None']] },
@@ -330,12 +376,15 @@ const posts = import.meta.env.DEV
 
     { sec: 'Cover & type' },
     { k: 'coverH', type: 'range', label: 'Cover height', min: 60, max: 100, step: 1, unit: 'vh' },
-    { k: 'focalX', type: 'range', label: 'Focal X', min: 0, max: 100, step: 1, unit: '%' },
-    { k: 'focalY', type: 'range', label: 'Focal Y', min: 0, max: 100, step: 1, unit: '%' },
+    // a framed image keeps its whole rectangle: there is nothing to pan
+    { k: 'focalX', type: 'range', label: 'Focal X', min: 0, max: 100, step: 1, unit: '%', when: () => !FRAMED },
+    { k: 'focalY', type: 'range', label: 'Focal Y', min: 0, max: 100, step: 1, unit: '%', when: () => !FRAMED },
     { k: 'title', type: 'text', label: 'Title' },
+    { k: 'titleScale', type: 'range', label: 'Title size', min: 0.3, max: 1.2, step: 0.01 },
     { k: 'titleX', type: 'range', label: 'Title X', min: 0, max: 70, step: 1, unit: '%' },
     { k: 'titleY', type: 'range', label: 'Title Y', min: 2, max: 62, step: 1, unit: '%' },
-    { k: 'titleYMobile', type: 'range', label: 'Title Y mobile', min: 2, max: 90, step: 1, unit: '%' },
+    { k: 'titleFree', type: 'toggle', label: 'Place the title on mobile', when: () => FRAMED },
+    { k: 'titleYMobile', type: 'range', label: 'Title Y mobile', min: 2, max: 90, step: 1, unit: '%', when: s => !FRAMED || s.titleFree },
     { k: 'titleInk', type: 'seg', label: 'Title ink', options: [['light', 'Light'], ['dark', 'Dark']] },
   ]
 
@@ -369,7 +418,7 @@ const posts = import.meta.env.DEV
 
   /* un brouillon par photo, écrit à chaque modification : rechoisir la cover le reprend,
      même après un rechargement de la page ; Reset le jette et revient au fichier */
-  const DRAFTS_KEY = 'tweaks-ds-hero-pop-color.drafts.v1'
+  const DRAFTS_KEY = TOOL ? `tweaks-ds-cover-tool.${location.pathname}.drafts.v1` : 'tweaks-ds-hero-pop-color.drafts.v1'
   function drafts(): Record<string, TweakState> {
     try {
       return JSON.parse(localStorage.getItem(DRAFTS_KEY) ?? '{}')
@@ -440,6 +489,7 @@ const posts = import.meta.env.DEV
   function apply(s: TweakState) {
     if (!hero)
       return
+    const framed = hero as FramedHero
     const ink = hexToRgb(s.ground[0])
     const paper = hexToRgb(s.ground[1])
 
@@ -466,10 +516,13 @@ const posts = import.meta.env.DEV
       groundMix: s.groundMix,
       groundSat: s.groundSat,
       groundLift: s.groundLift,
-      ...(masksDirty ? { masks: liveMasks(s) } : {}),
+      // a framed cover adds its frames' zones to these: it takes them through setOwnMasks
+      ...(masksDirty && !framed.setOwnMasks ? { masks: liveMasks(s) } : {}),
       focalX: s.focalX / 100,
       focalY: s.focalY / 100,
     })
+    if (masksDirty)
+      framed.setOwnMasks?.(liveMasks(s))
     masksDirty = false
     drawHeroTopo(ink)
 
@@ -477,13 +530,18 @@ const posts = import.meta.env.DEV
        réécrit au même endroit, sur le hero ET sur son hero-fade */
     const h = `${s.coverH}vh`
     const heightChanged = hero.style.getPropertyValue('--phHeight') !== h
-    for (const el of [hero, fade].filter((e): e is HTMLElement => e !== null)) {
+    // …and on each element of the hero that carries them: there, the hero's would not reach
+    const hosts = new Set([hero, fade, ...hero.querySelectorAll<HTMLElement>('[style*="--ph"]')])
+    for (const el of [...hosts].filter((e): e is HTMLElement => e !== null)) {
       el.style.setProperty('--phHeight', h)
       el.style.setProperty('--phGround', paper.join(', '))
       el.style.setProperty('--phTitleX', `${s.titleX}%`)
       el.style.setProperty('--phTitleYBase', `${s.titleY}%`)
       el.style.setProperty('--phTitleYMobile', `${s.titleYMobile}%`)
+      el.style.setProperty('--phTitleScale', String(s.titleScale))
     }
+    if (FRAMED)
+      hero.toggleAttribute('data-title-free', s.titleFree)
     /* la hauteur change clientHeight sans émettre de resize ; le moteur écoute resize */
     if (heightChanged)
       dispatchEvent(new Event('resize'))
@@ -509,8 +567,10 @@ const posts = import.meta.env.DEV
     word: string
     titleX: string
     titleY: string
-    titleYMobile: string
+    /** absent on a framed cover whose title stacks when narrow */
+    titleYMobile?: string
     titleInk: string
+    titleScale?: number
     height: string
     focal: { x: number, y: number }
   }
@@ -561,8 +621,9 @@ const posts = import.meta.env.DEV
       word: s.title,
       titleX: `${s.titleX}%`,
       titleY: `${s.titleY}%`,
-      titleYMobile: `${s.titleYMobile}%`,
+      ...(!FRAMED || s.titleFree ? { titleYMobile: `${s.titleYMobile}%` } : {}),
       titleInk: s.titleInk,
+      ...(s.titleScale !== 1 ? { titleScale: +num(s.titleScale) } : {}),
       height: `${s.coverH}vh`,
       focal: { x: +num(s.focalX / 100), y: +num(s.focalY / 100) },
     }
@@ -594,8 +655,9 @@ const posts = import.meta.env.DEV
       `title="${r.word}"`,
       `titleX="${r.titleX}"`,
       `titleY="${r.titleY}"`,
-      `titleYMobile="${r.titleYMobile}"`,
+      ...(r.titleYMobile ? [`titleYMobile="${r.titleYMobile}"`] : []),
       `titleInk="${r.titleInk}"`,
+      ...(r.titleScale ? [`titleScale={${num(r.titleScale)}}`] : []),
       `height="${r.height}"`,
       `focal={{ x: ${num(r.focal.x)}, y: ${num(r.focal.y)} }}`,
       '',
@@ -603,10 +665,71 @@ const posts = import.meta.env.DEV
     ].join('\n')
   }
 
+  /* ---- the cover tool's output: the post's whole `cover:` block, in the hand-written style
+       of the existing ones (scripts/cover-save.mjs) ---- */
+  function yamlStr(v: string): string {
+    return /^[\w./%-]+$/.test(v) && !/^\d/.test(v) ? v : JSON.stringify(v)
+  }
+  function yamlVal(v: unknown): string {
+    if (typeof v === 'string')
+      return yamlStr(v)
+    if (Array.isArray(v))
+      return `[${v.map(yamlVal).join(', ')}]`
+    if (v && typeof v === 'object')
+      return `{ ${Object.entries(v).map(([k, x]) => `${k}: ${yamlVal(x)}`).join(', ')} }`
+    return typeof v === 'number' ? num(v) : String(v)
+  }
+
+  /** the spot fields the panel does not set but the page's recipe carries (a video's rate) */
+  const KEPT_SPOT = ['fps', 'speed']
+
+  function coverBlock(s: TweakState): string {
+    const r = recipeOf(s)
+    const { masks, ...spot } = r.spot
+    const mount = JSON.parse(hero?.dataset.recipe ?? '{}') as Record<string, Value>
+    const layout = (hero as FramedHero | null)?.coverFrames?.()
+    const lines = [
+      'cover:',
+      `  kind: ${TOOL!.kind}`,
+      ...(TOOL!.video ? [`  video: ${yamlStr(TOOL!.video)}`] : []),
+      `  src: ${yamlStr(TOOL!.src)}`,
+      `  alt: ${yamlStr(TOOL!.alt)}`,
+      `  word: ${yamlStr(r.word)}`,
+      `  titleX: ${r.titleX}`,
+      `  titleY: ${r.titleY}`,
+      ...(r.titleYMobile ? [`  titleYMobile: ${r.titleYMobile}`] : []),
+      `  titleInk: ${r.titleInk}`,
+      ...(r.titleScale ? [`  titleScale: ${num(r.titleScale)}`] : []),
+      `  height: ${r.height}`,
+      ...(layout
+        ? [
+            '  frames:',
+            ...layout.frames.map(f => `    - ${yamlVal(f)}`),
+            `  framesX: ${num(layout.framesX)}`,
+          ]
+        : [`  focal: ${yamlVal(r.focal)}`]),
+      '  spot:',
+      ...Object.entries(spot).map(([k, v]) => `    ${k}: ${yamlVal(v)}`),
+      ...KEPT_SPOT.filter(k => mount[k] != null).map(k => `    ${k}: ${yamlVal(mount[k])}`),
+      ...((masks as Record<string, Value>[] | undefined)?.length
+        ? [
+            '    masks:',
+            ...(masks as Record<string, Value>[]).flatMap(m => Object.entries(m).map(([k, v], i) => `      ${i ? ' ' : '-'} ${k}: ${yamlVal(v)}`)),
+          ]
+        : []),
+    ]
+    return lines.join('\n')
+  }
+
+  /** what Copy gives: the cover block on the cover tool, the component's props elsewhere */
+  function recipeText(s: TweakState): string {
+    return TOOL ? coverBlock(s) : recipeSnippet(s)
+  }
+
   function writeRecipe(s: TweakState) {
     const out = document.querySelector<HTMLTextAreaElement>('#tw-recipe')
     if (out)
-      out.value = recipeSnippet(s)
+      out.value = recipeText(s)
   }
 
   /* ---- rendu du panneau depuis KNOBS ---- */
@@ -661,6 +784,8 @@ const posts = import.meta.env.DEV
   }
 
   const state = load()
+  // the frames are drawn in the frame editor: the recipe follows them
+  hero?.addEventListener('cover:frames', () => writeRecipe(state))
 
   function commit<K extends keyof TweakState>(key: K, value: TweakState[K]) {
     state[key] = value
@@ -986,15 +1111,15 @@ const posts = import.meta.env.DEV
   /** index of the zone hovered in the panel list, highlighted on the photo */
   let hoverZone: number | null = null
 
-  if (overlay && hero)
-    hero.appendChild(overlay)
+  if (overlay && box)
+    box.appendChild(overlay)
 
   /* le même cover-fit que `build()` du moteur, en px du hero : sx/sy = taille d'une cellule */
   function coverFit() {
-    if (!hero || !heroImg || !heroImg.naturalWidth)
+    if (!box || !heroImg || !heroImg.naturalWidth)
       return null
-    const cw = hero.clientWidth || 320
-    const ch = hero.clientHeight || 240
+    const cw = box.clientWidth || 320
+    const ch = box.clientHeight || 240
     const lw = Math.max(1, Math.floor(cw / state.cell))
     const lh = Math.max(1, Math.floor(ch / state.cell))
     const ir = heroImg.naturalWidth / heroImg.naturalHeight
@@ -1886,7 +2011,7 @@ const posts = import.meta.env.DEV
   }
 
   copyBtn.addEventListener('click', async () => {
-    const text = recipeSnippet(state)
+    const text = recipeText(state)
     try {
       await navigator.clipboard.writeText(text)
       flash('Copied')

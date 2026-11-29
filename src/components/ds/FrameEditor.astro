@@ -5,9 +5,9 @@
  * A designer's tool, `/ds/*` pages only, on the model of the zone editor of SpotTweaks:
  * the image's whole rectangle (the video playing as is, the still before it), in which one
  * draws, moves, resizes and deletes square and rectangular frames. Only these frames are
- * seen in the cover; the cover on the page follows each change (`hero.setFrames`). The
- * « Recipe » output is the `frames:` block of a post's cover, in percent of the image, to
- * paste as is.
+ * seen in the cover; the cover on the page follows each change (`hero.setFrames`,
+ * `hero.setFramesX`). The recipe is the cover tool's (SpotTweaks), which hears the cover's
+ * frames and writes them, in percent of the image, into the whole `cover:` block.
  *
  * Drawing: drag on the image to draw a frame, drag a frame to move it, drag a corner to
  * resize it, Delete removes the selected one, the arrows nudge it (Shift: by 2%). The work
@@ -114,17 +114,14 @@ const tones = [
       <input type="range" data-knob="framesX" min="0" max="1" step="0.01" value={framesX} />
     </label>
 
-    <div class="fe-sec">Recipe</div>
-    <pre class="fe-out" data-recipe-out></pre>
-    <button class="fe-btn" type="button" data-act="copy">Copier</button>
   </aside>
 </div>
 
 <script>
-import type { CoverFrame, FrameLook } from '../hero/HeroPopColor.astro'
+import type { CoverFrame } from '../hero/HeroPopColor.astro'
 import { hasLook } from '../../lib/frame-looks'
 
-type FramedHero = HTMLElement & { setFrames?: (f: CoverFrame[]) => void }
+type FramedHero = HTMLElement & { setFrames?: (f: CoverFrame[]) => void, setFramesX?: (x: number) => void }
 interface State { frames: CoverFrame[], framesX: number }
 
 const SVG = 'http://www.w3.org/2000/svg'
@@ -140,7 +137,6 @@ if (root) {
   const layer = root.querySelector<HTMLElement>('.fe-rects')!
   const holes = root.querySelector<SVGGElement>('.fe-holes')!
   const list = root.querySelector<HTMLOListElement>('.fe-list')!
-  const out = root.querySelector<HTMLElement>('[data-recipe-out]')!
   const xKnob = root.querySelector<HTMLInputElement>('[data-knob="framesX"]')!
   const lookBox = root.querySelector<HTMLElement>('[data-look]')!
   const lookEmpty = root.querySelector<HTMLElement>('[data-look-empty]')!
@@ -180,18 +176,6 @@ if (root) {
   const hex = (c: number[]) => `#${c.map(v => v.toString(16).padStart(2, '0')).join('')}`
   const rgbOf = (h: string): [number, number, number] => [1, 3, 5].map(i => Number.parseInt(h.slice(i, i + 2), 16)) as [number, number, number]
 
-  function lookText(look?: FrameLook): string {
-    if (look === 'colour')
-      return ', look: colour'
-    if (!look)
-      return ''
-    const parts = [
-      look.ink && `ink: [${look.ink.join(', ')}]`,
-      look.cell != null && `cell: ${look.cell}`,
-      look.contrast != null && `contrast: ${look.contrast}`,
-    ].filter(Boolean)
-    return parts.length ? `, look: { ${parts.join(', ')} }` : ''
-  }
   const lookLabel = (f: CoverFrame) => !hasLook(f) ? '' : f.look === 'colour' ? ' · couleur' : ' · sa trame'
 
   /* the selected frame's look, in the side panel */
@@ -218,12 +202,7 @@ if (root) {
     root!.querySelector('[data-out="contrast"]')!.textContent = contrastKnob.value
   }
 
-  function recipe(): string {
-    const lines = state.frames.map(f => `    - { x: ${f.x}, y: ${f.y}, w: ${f.w}, h: ${f.h}${lookText(f.look)} }`)
-    return `  frames:\n${lines.join('\n') || '    []'}\n  framesX: ${state.framesX}`
-  }
-
-  /* everything follows the state: the board, the list, the recipe and the covers */
+  /* everything follows the state: the board, the list and the covers */
   function render(save = true): void {
     layer.replaceChildren(...state.frames.map((f, i) => {
       const r = el('div', 'fe-rect')
@@ -261,13 +240,12 @@ if (root) {
       li.append(b)
       return li
     }))
-    out.textContent = recipe()
     syncLook()
     xKnob.value = String(state.framesX)
     root!.querySelector('[data-out="framesX"]')!.textContent = String(state.framesX)
     document.querySelectorAll<FramedHero>('.post-hero[data-framed]').forEach((hero) => {
       hero.setFrames?.(state.frames)
-      hero.style.setProperty('--phFramesX', String(state.framesX))
+      hero.setFramesX?.(state.framesX)
     })
     if (save)
       localStorage.setItem(key, JSON.stringify(state))
@@ -393,9 +371,6 @@ if (root) {
       selected = -1
       render(false)
     }
-    else if (act === 'copy') {
-      navigator.clipboard?.writeText(out.textContent ?? '').catch(() => {})
-    }
   })
 
   /* the look of the selected frame */
@@ -463,6 +438,14 @@ if (root) {
   })
 
   render(false)
+  // the cover tool's phone view is another window: it follows the frames drawn in this one
+  window.addEventListener('storage', (e) => {
+    if (e.key !== key)
+      return
+    state = load()
+    selected = -1
+    render(false)
+  })
   // a cover mounted after this script gets the saved work as soon as it is ready
   document.addEventListener('spot-hero:ready', () => render(false))
 }
@@ -647,15 +630,6 @@ if (root) {
   .fe-pickc:hover { border-color: var(--ink); }
   .fe-tone.is-on,
   .fe-pickc.is-on { outline: 2px solid var(--ink); }
-  .fe-out {
-    margin: 0 0 8px;
-    padding: 8px;
-    background: var(--paper-2);
-    font-family: var(--mono);
-    font-size: 11px;
-    line-height: 1.5;
-    white-space: pre-wrap;
-  }
 
   @media (max-width: 900px) {
     .fe { grid-template-columns: 1fr; justify-items: center; }
