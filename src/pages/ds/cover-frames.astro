@@ -1,0 +1,39 @@
+---
+import { coverFrames, gainesFlow } from '../../components/ds/cover-frames-demo'
+/**
+ * The editor of a framed cover's windows (FrameEditor), on Pierrick's Google Flow loop:
+ * draw the frames in the image's rectangle, the cover below follows, the recipe is the
+ * `frames:` block of the post's cover.
+ */
+import FrameEditor from '../../components/ds/FrameEditor.astro'
+import HeroVideoDither from '../../components/hero/HeroVideoDither.astro'
+import Section from '../../components/primitives/Section.astro'
+import MonoLabel from '../../components/print/MonoLabel.astro'
+import BaseLayout from '../../layouts/BaseLayout.astro'
+
+const { video, photo, title, recipe } = gainesFlow
+---
+
+<BaseLayout title="Cadres de cover, exhale DS" noindex>
+  <Section as="header" rhythm="none">
+    <MonoLabel>DS · Cover · Cadres</MonoLabel>
+  </Section>
+
+  <FrameEditor photo={photo.src} video={video} frames={coverFrames} />
+
+  <Section>
+    <MonoLabel tone="quiet">
+      La cover, telle que les cadres la découpent : elle suit l’éditeur.
+    </MonoLabel>
+  </Section>
+
+  <HeroVideoDither
+    video={video}
+    photo={photo}
+    title={title}
+    titleInk="dark"
+    frames={coverFrames}
+    cue={false}
+    spot={recipe}
+  />
+</BaseLayout>

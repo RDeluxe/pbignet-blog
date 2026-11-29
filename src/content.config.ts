@@ -75,6 +75,18 @@ const coverLayout = z.object({
   titleInk: z.enum(['light', 'dark']).optional(),
   height: z.string().optional(),
   focal: z.object({ x: z.number(), y: z.number() }).partial().optional(),
+  /**
+   * the image seen through these windows only, cut in its own rectangle (percent of the
+   * image); the rest of the cover is paper. Drawn in the editor of `/ds/cover-frames`.
+   */
+  frames: z.array(z.object({
+    x: z.number().min(0).max(100),
+    y: z.number().min(0).max(100),
+    w: z.number().positive().max(100),
+    h: z.number().positive().max(100),
+  })).optional(),
+  /** where the image's rectangle sits across the cover, 0 left … 1 right */
+  framesX: z.number().min(0).max(1).optional(),
 })
 
 const popColorCover = coverLayout.extend({

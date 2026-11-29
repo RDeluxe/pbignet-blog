@@ -277,7 +277,7 @@ function chromaDir(hex: string): [number, number, number] {
  * ever in reduced motion; until the first frame plays, and if it never does, the still
  * `img.dsrc` is screened as usual. The video is sampled again at each rendered frame, so
  * it moves at `fps` images per second, and it pauses with the loop off screen. Holes in
- * the screen (`keepSharp`, `photo` zones) show the still, not the video.
+ * the screen (`keepSharp`, `photo` zones) show the video once it plays, the still before.
  */
 export function mount(container: HTMLElement, opts: Partial<SpotHeroOptions> = {}): SpotHeroHandle {
   const img = container.querySelector<HTMLImageElement>('img.dsrc')
@@ -404,6 +404,8 @@ export function mount(container: HTMLElement, opts: Partial<SpotHeroOptions> = {
     // the img under the canvas shows through its holes (photo zones, keepSharp): it must
     // be panned like the canvas, object-position x% being the same (frame - drawn) * x offset
     img!.style.objectPosition = `${P.focalX * 100}% ${P.focalY * 100}%`
+    if (video)
+      video.style.objectPosition = img!.style.objectPosition
     buildMask()
 
     canvas!.width = lw
@@ -479,9 +481,17 @@ export function mount(container: HTMLElement, opts: Partial<SpotHeroOptions> = {
     return P.keepSharp || hasPhotoZone
   }
 
-  /** l'`img` ne doit pas transparaître sous un fond `transparent` — sauf là où le canvas se troue */
+  /**
+   * l'`img` ne doit pas transparaître sous un fond `transparent` — sauf là où le canvas se troue.
+   * Once the video plays, it is what the holes show: the still steps aside, and the video
+   * (under it, framed the same) shows through. Under a `transparent` ground without holes,
+   * the video is kept playing but unseen.
+   */
   function syncImgVisibility(): void {
-    const hide = P.ground === 'transparent' && !hasHoles()
+    const bare = P.ground === 'transparent' && !hasHoles()
+    if (video)
+      video.style.opacity = fromVideo && !bare ? '' : '0'
+    const hide = bare || fromVideo
     if (hide === imgHidden)
       return
     img!.style.visibility = hide ? 'hidden' : ''
@@ -792,6 +802,10 @@ export function mount(container: HTMLElement, opts: Partial<SpotHeroOptions> = {
       if (imgHidden)
         img.style.visibility = ''
       img.style.objectPosition = ''
+      if (video) {
+        video.style.objectPosition = ''
+        video.style.opacity = ''
+      }
       img.removeEventListener('load', onLoad)
       window.removeEventListener('resize', onResize)
       video?.pause()

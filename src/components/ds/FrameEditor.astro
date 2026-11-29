@@ -1,0 +1,483 @@
+---
+/**
+ * FrameEditor — the editor of a framed cover's windows, for `/ds/cover-frames`.
+ *
+ * A designer's tool, `/ds/*` pages only, on the model of the zone editor of SpotTweaks:
+ * the image's whole rectangle (the video playing as is, the still before it), in which one
+ * draws, moves, resizes and deletes square and rectangular frames. Only these frames are
+ * seen in the cover; the cover on the page follows each change (`hero.setFrames`). The
+ * « Recipe » output is the `frames:` block of a post's cover, in percent of the image, to
+ * paste as is.
+ *
+ * Drawing: drag on the image to draw a frame, drag a frame to move it, drag a corner to
+ * resize it, Delete removes the selected one, the arrows nudge it (Shift: by 2%). The work
+ * persists in localStorage; « Revenir à la page » drops it for the frames the page gives.
+ */
+import type { CoverFrame } from '../hero/HeroPopColor.astro'
+import { imageRatio } from '../../lib/image-ratio'
+
+interface Props {
+  /** the still, and the video if the cover has one: what the frames are cut in */
+  photo: string
+  video?: string
+  /** the frames the page mounts: the editor starts there */
+  frames: CoverFrame[]
+  framesX?: number
+}
+
+const { photo, video, frames, framesX = 0.5 } = Astro.props
+const ratio = imageRatio(photo) ?? 9 / 16
+const start = { frames, framesX }
+---
+
+<div class="fe" data-start={JSON.stringify(start)} data-key={`exhale.cover-frames.${photo}`} style={`--fe-ratio: ${ratio}`}>
+  <div class="fe-board" aria-label="L’image : dessine des cadres en glissant">
+    {video
+      ? <video class="fe-media" src={video} poster={photo} muted loop playsinline autoplay aria-hidden="true"></video>
+      : <img class="fe-media" src={photo} alt="" />}
+    <svg class="fe-veil" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <mask id="fe-veil-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <rect x="0" y="0" width="100" height="100" fill="white"></rect>
+          <g class="fe-holes"></g>
+        </mask>
+      </defs>
+      <rect x="0" y="0" width="100" height="100" class="fe-veil-fill" mask="url(#fe-veil-mask)"></rect>
+    </svg>
+    <div class="fe-rects"></div>
+  </div>
+
+  <aside class="fe-side" aria-label="Les cadres">
+    <div class="fe-sec">Cadres</div>
+    <p class="fe-help">Glisse sur l’image pour dessiner un cadre. Glisse un cadre pour le déplacer, un coin pour le redimensionner. Suppr l’efface, les flèches le poussent.</p>
+    <ol class="fe-list"></ol>
+    <div class="fe-actions">
+      <button class="fe-btn" type="button" data-act="delete">Supprimer</button>
+      <button class="fe-btn" type="button" data-act="clear">Tout effacer</button>
+      <button class="fe-btn" type="button" data-act="reset">Revenir à la page</button>
+    </div>
+
+    <div class="fe-sec">Place de l’image dans la cover</div>
+    <label class="fe-row">
+      <span class="fe-lbl">Gauche … droite <output data-out="framesX">{framesX}</output></span>
+      <input type="range" data-knob="framesX" min="0" max="1" step="0.01" value={framesX} />
+    </label>
+
+    <div class="fe-sec">Recipe</div>
+    <pre class="fe-out" data-recipe-out></pre>
+    <button class="fe-btn" type="button" data-act="copy">Copier</button>
+  </aside>
+</div>
+
+<script>
+import type { CoverFrame } from '../hero/HeroPopColor.astro'
+
+type FramedHero = HTMLElement & { setFrames?: (f: CoverFrame[]) => void }
+interface State { frames: CoverFrame[], framesX: number }
+
+const SVG = 'http://www.w3.org/2000/svg'
+const MIN = 2 // a frame is never smaller than 2% of the image, on either side
+const round = (v: number) => Math.round(v * 10) / 10
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+
+const root = document.querySelector<HTMLElement>('.fe')
+if (root) {
+  const start = JSON.parse(root.dataset.start ?? '{}') as State
+  const key = root.dataset.key!
+  const board = root.querySelector<HTMLElement>('.fe-board')!
+  const layer = root.querySelector<HTMLElement>('.fe-rects')!
+  const holes = root.querySelector<SVGGElement>('.fe-holes')!
+  const list = root.querySelector<HTMLOListElement>('.fe-list')!
+  const out = root.querySelector<HTMLElement>('[data-recipe-out]')!
+  const xKnob = root.querySelector<HTMLInputElement>('[data-knob="framesX"]')!
+  // elements made here take the component's scoping attribute, or its styles would miss them
+  const scope = [...root.attributes].find(a => a.name.startsWith('data-astro-cid'))?.name
+
+  const load = (): State => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) ?? 'null') as State | null
+      if (saved && Array.isArray(saved.frames))
+        return saved
+    }
+    catch {}
+    return structuredClone(start)
+  }
+  let state = load()
+  let selected = -1
+
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string): HTMLElementTagNameMap[K] => {
+    const e = document.createElement(tag)
+    e.className = cls
+    if (scope)
+      e.setAttribute(scope, '')
+    return e
+  }
+
+  function recipe(): string {
+    const lines = state.frames.map(f => `    - { x: ${f.x}, y: ${f.y}, w: ${f.w}, h: ${f.h} }`)
+    return `  frames:\n${lines.join('\n') || '    []'}\n  framesX: ${state.framesX}`
+  }
+
+  /* everything follows the state: the board, the list, the recipe and the covers */
+  function render(save = true): void {
+    layer.replaceChildren(...state.frames.map((f, i) => {
+      const r = el('div', 'fe-rect')
+      r.dataset.i = String(i)
+      r.style.cssText = `left: ${f.x}%; top: ${f.y}%; width: ${f.w}%; height: ${f.h}%`
+      if (i === selected)
+        r.classList.add('is-on')
+      const n = el('span', 'fe-n')
+      n.textContent = String(i + 1)
+      r.append(n)
+      for (const c of ['nw', 'ne', 'sw', 'se']) {
+        const h = el('span', 'fe-h')
+        h.dataset.corner = c
+        r.append(h)
+      }
+      return r
+    }))
+    holes.replaceChildren(...state.frames.map((f) => {
+      const r = document.createElementNS(SVG, 'rect')
+      r.setAttribute('x', String(f.x))
+      r.setAttribute('y', String(f.y))
+      r.setAttribute('width', String(f.w))
+      r.setAttribute('height', String(f.h))
+      r.setAttribute('fill', 'black')
+      return r
+    }))
+    list.replaceChildren(...state.frames.map((f, i) => {
+      const li = el('li', 'fe-item')
+      const b = el('button', 'fe-pick')
+      b.type = 'button'
+      b.dataset.i = String(i)
+      b.textContent = `${i + 1} · x ${f.x} y ${f.y} · ${f.w} × ${f.h}`
+      if (i === selected)
+        b.classList.add('is-on')
+      li.append(b)
+      return li
+    }))
+    out.textContent = recipe()
+    xKnob.value = String(state.framesX)
+    root!.querySelector('[data-out="framesX"]')!.textContent = String(state.framesX)
+    document.querySelectorAll<FramedHero>('.post-hero[data-framed]').forEach((hero) => {
+      hero.setFrames?.(state.frames)
+      hero.style.setProperty('--phFramesX', String(state.framesX))
+    })
+    if (save)
+      localStorage.setItem(key, JSON.stringify(state))
+  }
+
+  /* the pointer, in percent of the image */
+  const at = (e: PointerEvent): [number, number] => {
+    const b = board.getBoundingClientRect()
+    return [clamp((e.clientX - b.left) / b.width * 100, 0, 100), clamp((e.clientY - b.top) / b.height * 100, 0, 100)]
+  }
+
+  type Drag
+    = | { kind: 'draw', x0: number, y0: number }
+      | { kind: 'move', i: number, dx: number, dy: number }
+      | { kind: 'size', i: number, ax: number, ay: number }
+  let drag: Drag | null = null
+
+  /** the frame spanned by two corners, kept inside the image */
+  const span = (ax: number, ay: number, bx: number, by: number): CoverFrame => ({
+    x: round(Math.min(ax, bx)),
+    y: round(Math.min(ay, by)),
+    w: round(Math.abs(bx - ax)),
+    h: round(Math.abs(by - ay)),
+  })
+
+  board.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0)
+      return
+    e.preventDefault()
+    board.setPointerCapture(e.pointerId)
+    const [px, py] = at(e)
+    const target = e.target as HTMLElement
+    const rect = target.closest<HTMLElement>('.fe-rect')
+    if (rect) {
+      const i = Number(rect.dataset.i)
+      const f = state.frames[i]
+      selected = i
+      const corner = target.dataset.corner
+      if (corner) {
+        // resize: the opposite corner stays put
+        drag = { kind: 'size', i, ax: corner.includes('w') ? f.x + f.w : f.x, ay: corner.includes('n') ? f.y + f.h : f.y }
+      }
+      else {
+        drag = { kind: 'move', i, dx: px - f.x, dy: py - f.y }
+      }
+    }
+    else {
+      state.frames.push({ x: round(px), y: round(py), w: 0, h: 0 })
+      selected = state.frames.length - 1
+      drag = { kind: 'draw', x0: px, y0: py }
+    }
+    render(false)
+  })
+
+  board.addEventListener('pointermove', (e) => {
+    if (!drag)
+      return
+    const [px, py] = at(e)
+    if (drag.kind === 'draw') {
+      state.frames[selected] = span(drag.x0, drag.y0, px, py)
+    }
+    else if (drag.kind === 'size') {
+      state.frames[drag.i] = span(drag.ax, drag.ay, px, py)
+    }
+    else {
+      const f = state.frames[drag.i]
+      f.x = round(clamp(px - drag.dx, 0, 100 - f.w))
+      f.y = round(clamp(py - drag.dy, 0, 100 - f.h))
+    }
+    render(false)
+  })
+
+  const end = (): void => {
+    if (!drag)
+      return
+    // a click without a drag draws nothing; a frame drawn too small is dropped
+    const f = state.frames[selected]
+    if (f && (f.w < MIN || f.h < MIN)) {
+      if (drag.kind === 'draw') {
+        state.frames.splice(selected, 1)
+        selected = -1
+      }
+      else {
+        f.w = Math.max(f.w, MIN)
+        f.h = Math.max(f.h, MIN)
+      }
+    }
+    drag = null
+    render()
+  }
+  board.addEventListener('pointerup', end)
+  board.addEventListener('pointercancel', end)
+
+  list.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('.fe-pick')
+    if (b) {
+      selected = Number(b.dataset.i)
+      render(false)
+    }
+  })
+
+  function remove(): void {
+    if (selected < 0)
+      return
+    state.frames.splice(selected, 1)
+    selected = -1
+    render()
+  }
+
+  root.addEventListener('click', (e) => {
+    const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act
+    if (act === 'delete') {
+      remove()
+    }
+    else if (act === 'clear') {
+      state.frames = []
+      selected = -1
+      render()
+    }
+    else if (act === 'reset') {
+      localStorage.removeItem(key)
+      state = structuredClone(start)
+      selected = -1
+      render(false)
+    }
+    else if (act === 'copy') {
+      navigator.clipboard?.writeText(out.textContent ?? '').catch(() => {})
+    }
+  })
+
+  xKnob.addEventListener('input', () => {
+    state.framesX = Number(xKnob.value)
+    render()
+  })
+
+  document.addEventListener('keydown', (e) => {
+    if (selected < 0 || (e.target as HTMLElement).closest('input, textarea'))
+      return
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault()
+      remove()
+      return
+    }
+    const step = e.shiftKey ? 2 : 0.5
+    const move: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }
+    const d = move[e.key]
+    if (!d)
+      return
+    e.preventDefault()
+    const f = state.frames[selected]
+    f.x = round(clamp(f.x + d[0], 0, 100 - f.w))
+    f.y = round(clamp(f.y + d[1], 0, 100 - f.h))
+    render()
+  })
+
+  render(false)
+}
+</script>
+
+<style>
+  /* A designer's tool: zero radius, no shadow. Internal values are literals (one
+     component, PIPELINE §4.7), as in SpotTweaks. */
+  .fe {
+    --fe-h: min(78vh, 760px);
+
+    display: grid;
+    grid-template-columns: auto 300px;
+    gap: 32px;
+    align-items: start;
+    justify-content: center;
+    padding: 24px var(--gutter);
+    font-family: var(--sans);
+    color: var(--ink);
+  }
+  .fe-board {
+    position: relative;
+    width: min(calc(var(--fe-h) * var(--fe-ratio)), calc(100vw - 2 * var(--gutter)));
+    aspect-ratio: var(--fe-ratio);
+    border: 1px solid var(--ink);
+    cursor: crosshair;
+    touch-action: none;
+    user-select: none;
+  }
+  .fe-media {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+  }
+  /* what the cover will not show, veiled in paper */
+  .fe-veil {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .fe-veil-fill { fill: var(--paper); fill-opacity: 0.72; }
+  .fe-rects {
+    position: absolute;
+    inset: 0;
+  }
+  .fe-rect {
+    position: absolute;
+    outline: 1px solid var(--ink);
+    cursor: move;
+  }
+  .fe-rect.is-on { outline: 2px solid var(--ink); }
+  .fe-n {
+    position: absolute;
+    top: 0;
+    left: 0;
+    padding: 1px 5px;
+    background: var(--ink);
+    color: var(--paper);
+    font-family: var(--mono);
+    font-size: 11px;
+    pointer-events: none;
+  }
+  .fe-h {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    background: var(--paper);
+    border: 1px solid var(--ink);
+    display: none;
+  }
+  .fe-rect.is-on .fe-h { display: block; }
+  .fe-h[data-corner='nw'] { top: -6px; left: -6px; cursor: nwse-resize; }
+  .fe-h[data-corner='ne'] { top: -6px; right: -6px; cursor: nesw-resize; }
+  .fe-h[data-corner='sw'] { bottom: -6px; left: -6px; cursor: nesw-resize; }
+  .fe-h[data-corner='se'] { bottom: -6px; right: -6px; cursor: nwse-resize; }
+
+  .fe-side {
+    border: 1px solid var(--ink);
+    padding: 12px 14px 14px;
+    background: var(--paper);
+  }
+  .fe-sec,
+  .fe-btn,
+  .fe-lbl,
+  .fe-pick {
+    font-family: var(--mono);
+    font-size: var(--fs-label);
+    letter-spacing: var(--tr-label);
+    text-transform: uppercase;
+  }
+  .fe-sec {
+    font-size: var(--fs-micro);
+    letter-spacing: var(--tr-micro);
+    color: var(--ink-3);
+    margin: 18px 0 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .fe-sec:first-child { margin-top: 0; }
+  .fe-help {
+    margin: 0 0 10px;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+  .fe-list {
+    list-style: none;
+    margin: 0 0 10px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .fe-btn,
+  .fe-pick {
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--ink);
+    padding: 4px 8px;
+    cursor: pointer;
+    text-align: left;
+  }
+  .fe-pick { width: 100%; letter-spacing: 0.04em; text-transform: none; }
+  .fe-btn:hover,
+  .fe-pick:hover,
+  .fe-pick.is-on {
+    border-color: var(--ink);
+    background: var(--paper-2);
+  }
+  .fe-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .fe-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .fe-lbl {
+    display: flex;
+    justify-content: space-between;
+    color: var(--ink-2);
+  }
+  .fe-row input { width: 100%; accent-color: var(--ink); }
+  .fe-out {
+    margin: 0 0 8px;
+    padding: 8px;
+    background: var(--paper-2);
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+  }
+
+  @media (max-width: 900px) {
+    .fe { grid-template-columns: 1fr; justify-items: center; }
+    .fe-side { width: 100%; }
+  }
+</style>

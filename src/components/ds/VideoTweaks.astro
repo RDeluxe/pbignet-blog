@@ -33,9 +33,10 @@ const start = {
   ...recipe,
 }
 
-/* three tones to start from; the pickers go anywhere. Values are the screen's, not tokens:
+/* four tones to start from; the pickers go anywhere. Values are the screen's, not tokens:
    the dither's tone may follow the image (Doctrine couleur). */
 const tones = [
+  { label: 'Papier', ink: [27, 26, 22], paper: [237, 235, 228] },
   { label: 'Olive nuit', ink: [20, 22, 15], paper: [74, 78, 62] },
   { label: 'Sépia', ink: [27, 21, 10], paper: [128, 100, 48] },
   { label: 'Encre', ink: [20, 19, 16], paper: [92, 90, 84] },

@@ -1,11 +1,13 @@
 ---
 /**
- * Preview of HeroVideoDither, the screened video cover: the cover that plays, then the
- * still it shows before the video plays and in reduced motion. The panel drives both.
- * The clip is a working one (a slow pan over the source photo), pending the Google Flow
- * video; it lives in `public/ds/`, dropped from the production build like this page.
+ * Preview of HeroVideoDither, the screened video cover, on Pierrick's Google Flow loop
+ * (a 9:16 video): the video seen through frames only, on the page's paper, then the still
+ * it shows before the video plays and in reduced motion. The panel drives both; the frames
+ * are drawn in the editor of `/ds/cover-frames`. The loop lives in `public/ds/`, dropped
+ * from the production build like this page.
  */
-import type { SpotRecipe } from '../../components/hero/HeroPopColor.astro'
+import type { CoverFrame, SpotRecipe } from '../../components/hero/HeroPopColor.astro'
+import { coverFrames, gainesFlow } from '../../components/ds/cover-frames-demo'
 import VideoTweaks from '../../components/ds/VideoTweaks.astro'
 import HeroPopColor from '../../components/hero/HeroPopColor.astro'
 import HeroVideoDither from '../../components/hero/HeroVideoDither.astro'
@@ -13,22 +15,9 @@ import Section from '../../components/primitives/Section.astro'
 import MonoLabel from '../../components/print/MonoLabel.astro'
 import BaseLayout from '../../layouts/BaseLayout.astro'
 
-const video = '/ds/cover-video/gaines-placeholder.mp4'
-const photo = {
-  src: '/ds/cover-video/gaines-placeholder.jpg',
-  alt: 'Un amas de gaines électriques annelées, en vrac',
-}
-const title = 'C’est le moment de perdre du temps'
-const recipe: SpotRecipe = {
-  ink: [20, 22, 15],
-  paper: [74, 78, 62],
-  cell: 3,
-  contrast: 1.3,
-  brightness: -0.02,
-  boil: 0.05,
-  fps: 12,
-  speed: 1,
-}
+const { video, photo, title } = gainesFlow
+const frames: CoverFrame[] = coverFrames
+const recipe: SpotRecipe = gainesFlow.recipe
 ---
 
 <BaseLayout title="HeroVideoDither, exhale DS" noindex>
@@ -40,20 +29,24 @@ const recipe: SpotRecipe = {
     video={video}
     photo={photo}
     title={title}
-    method="Clip de travail, un lent travelling sur la photo, en attendant la vidéo Google Flow"
+    titleInk="dark"
+    frames={frames}
+    method="La boucle Flow des gaines, vue par cinq cadres"
     spot={recipe}
   />
 
   <Section>
     <MonoLabel tone="quiet">
-      La cover qui joue : la vidéo tramée image par image. Elle ne se charge qu’une fois à l’écran.
+      La cover qui joue : la vidéo tramée image par image, vue par ses seuls cadres. Elle ne se charge qu’une fois à l’écran.
     </MonoLabel>
   </Section>
 
   <HeroPopColor
     photo={photo}
     title={title}
-    method="L’image fixe, première image de la vidéo"
+    titleInk="dark"
+    frames={frames}
+    method="L’image fixe, première image de la boucle"
     cue={false}
     spot={{ ...recipe, pop: false }}
   />

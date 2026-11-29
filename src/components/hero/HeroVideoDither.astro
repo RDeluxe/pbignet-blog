@@ -18,7 +18,7 @@
  * every frame costs: 720p doubles the frame time on a mid-range phone.
  *   ffmpeg -i flow.mp4 -vf scale=640:-2 -c:v libx264 -preset slow -crf 28 -an -movflags +faststart loop.mp4
  */
-import type { SpotRecipe } from './HeroPopColor.astro'
+import type { CoverFrame, SpotRecipe } from './HeroPopColor.astro'
 import HeroPopColor from './HeroPopColor.astro'
 
 interface Props {
@@ -39,6 +39,9 @@ interface Props {
   height?: string
   focal?: { x?: number, y?: number }
   spot?: SpotRecipe
+  /** the video seen through these windows only, on the page's paper (cf. HeroPopColor) */
+  frames?: CoverFrame[]
+  framesX?: number
 }
 
 const { spot = {}, ...rest } = Astro.props
