@@ -138,6 +138,11 @@ if (root) {
   const holes = root.querySelector<SVGGElement>('.fe-holes')!
   const list = root.querySelector<HTMLOListElement>('.fe-list')!
   const xKnob = root.querySelector<HTMLInputElement>('[data-knob="framesX"]')!
+  // the editor's video never makes a sound, whatever its file carries
+  root.querySelectorAll('video').forEach((v) => {
+    v.muted = true
+    v.volume = 0
+  })
   const lookBox = root.querySelector<HTMLElement>('[data-look]')!
   const lookEmpty = root.querySelector<HTMLElement>('[data-look-empty]')!
   const screenBox = root.querySelector<HTMLElement>('[data-screen]')!

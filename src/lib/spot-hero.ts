@@ -688,6 +688,10 @@ export function mount(container: HTMLElement, opts: Partial<SpotHeroOptions> = {
       return
     if (!videoRequested && video.dataset.src) {
       videoRequested = true
+      // a cover never makes a sound, whatever its file carries
+      video.muted = true
+      video.defaultMuted = true
+      video.volume = 0
       video.src = video.dataset.src
     }
     if (videoRequested)
