@@ -54,17 +54,14 @@ const cover = {
 <BaseLayout title="Outil de cover, exhale DS" noindex>
   <Section as="header" rhythm="none">
     <MonoLabel>DS · Cover · Outil</MonoLabel>
+    <MonoLabel tone="quiet">
+      La cover suit en direct. Touche T : la trame et le titre ; « Copier » donne le bloc cover de l’article.
+    </MonoLabel>
   </Section>
 
   <HeroTypeSwitch types={links} current={current} />
 
   {framed && <FrameEditor photo={photo.src} video={isVideo ? video : undefined} frames={coverFrames} cell={recipe.cell} contrast={recipe.contrast} />}
-
-  <Section>
-    <MonoLabel tone="quiet">
-      La cover suit en direct. Touche T : la trame et le titre ; « Copier » donne le bloc cover de l’article.
-    </MonoLabel>
-  </Section>
 
   {isVideo
     ? (
