@@ -33,10 +33,10 @@ interface Props {
   /**
    * On the cover tool (`/ds/cover-frames`): the fields of the post's cover the panel does not
    * set. The recipe is then the post's whole `cover:` block, the frames of a framed cover
-   * included, ready to paste into its frontmatter; the page keeps its own state, and has no
-   * Save (it would write a pop-color block).
+   * included, ready to paste into its frontmatter; the page keeps its own state. On a post
+   * (CoverTool), `slug` gives the Save of that block into the post, and its translation's.
    */
-  cover?: { kind: 'pop-color' | 'video-dither', src: string, alt: string, video?: string }
+  cover?: { kind: 'pop-color' | 'video-dither', src: string, alt: string, video?: string, type?: string, slug?: string, translation?: string }
 }
 const { cover } = Astro.props
 
@@ -114,6 +114,21 @@ const posts = import.meta.env.DEV
       <div class="tw-save-row">
         <p class="tw-save-msg" id="tw-save-msg" role="status"></p>
         <button id="tw-save-btn" class="tw-copy" type="button">Enregistrer</button>
+      </div>
+    </section>
+  )}
+
+  {import.meta.env.DEV && cover?.slug && (
+    <section class="tw-save" id="tw-tool-save" aria-label="Save the cover into the post">
+      {cover.translation && (
+        <label class="tw-save-row">
+          <input type="checkbox" id="tw-tool-both" checked />
+          <span>+ traduction ({cover.translation})</span>
+        </label>
+      )}
+      <div class="tw-save-row">
+        <p class="tw-save-msg" id="tw-tool-msg" role="status">Le bloc cover → {cover.slug}</p>
+        <button id="tw-tool-btn" class="tw-copy" type="button">Enregistrer</button>
       </div>
     </section>
   )}
@@ -201,7 +216,7 @@ const posts = import.meta.env.DEV
   /* clé VERSIONNÉE : un état persisté par une version antérieure du panneau ne doit
      jamais s'appliquer — c'est lui qui faisait paraître le mode invert « à l'envers » */
   /** the cover tool's fixed fields (cf. Props), or null on a page of the pop-color editor */
-  const TOOL = JSON.parse(document.getElementById('tw-panel')?.dataset.cover ?? 'null') as { kind: string, src: string, alt: string, video?: string } | null
+  const TOOL = JSON.parse(document.getElementById('tw-panel')?.dataset.cover ?? 'null') as { kind: string, src: string, alt: string, video?: string, slug?: string } | null
   // one state per type of hero: a pop-color's colour means nothing to a framed video
   const STORAGE_KEY = TOOL ? `tweaks-ds-cover-tool.${TOOL.kind}.${location.pathname}.v1` : 'tweaks-ds-hero-pop-color.v3'
 
@@ -2162,6 +2177,50 @@ const posts = import.meta.env.DEV
         dropDraft()
         const done = `Écrit : ${data.files.join(', ')}`
         sessionStorage.setItem(REOPEN_KEY, JSON.stringify({ src, done, at: Date.now() }))
+        msg.textContent = done
+      }
+      catch (e) {
+        msg.textContent = `Pas écrit : ${e instanceof Error ? e.message : String(e)}`
+        msg.dataset.tone = 'bad'
+      }
+      finally {
+        btn.disabled = false
+      }
+    })
+  }
+
+  /* ---- Save on a post's cover tool (dev only): the whole `cover:` block Copy gives, written
+       into the post (scripts/cover-save.mjs); the dev server then reloads the page, so the
+       confirmation waits in sessionStorage a few seconds ---- */
+  const TOOL_SAVED_KEY = 'tweaks-cover-tool.saved'
+  const toolSave = import.meta.env.DEV ? document.getElementById('tw-tool-save') : null
+  if (toolSave && TOOL?.slug) {
+    const btn = document.querySelector<HTMLButtonElement>('#tw-tool-btn')!
+    const msg = document.getElementById('tw-tool-msg')!
+    const saved = JSON.parse(sessionStorage.getItem(TOOL_SAVED_KEY) ?? '{}') as { done?: string, at?: number }
+    if (saved.at && Date.now() - saved.at < 10_000 && saved.done)
+      msg.textContent = saved.done
+    else
+      sessionStorage.removeItem(TOOL_SAVED_KEY)
+    btn.addEventListener('click', async () => {
+      btn.disabled = true
+      msg.textContent = 'Écriture…'
+      delete msg.dataset.tone
+      try {
+        const res = await fetch('/__cover-save', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            slug: TOOL.slug,
+            translation: document.querySelector<HTMLInputElement>('#tw-tool-both')?.checked ?? false,
+            block: coverBlock(state),
+          }),
+        })
+        const data = await res.json() as { files?: string[], error?: string }
+        if (!res.ok || !data.files)
+          throw new Error(data.error ?? `HTTP ${res.status}`)
+        const done = `Écrit : ${data.files.join(', ')}`
+        sessionStorage.setItem(TOOL_SAVED_KEY, JSON.stringify({ done, at: Date.now() }))
         msg.textContent = done
       }
       catch (e) {

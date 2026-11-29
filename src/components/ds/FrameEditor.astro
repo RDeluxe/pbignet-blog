@@ -29,9 +29,11 @@ interface Props {
   /** the cover's own screen: where a frame's screen starts, and the step of its cell */
   cell?: number
   contrast?: number
+  /** where the work persists; by default the image's, the post's on a post's cover tool */
+  storageKey?: string
 }
 
-const { photo, video, frames, framesX = 0.5, cell = 3, contrast = 1 } = Astro.props
+const { photo, video, frames, framesX = 0.5, cell = 3, contrast = 1, storageKey = `exhale.cover-frames.${photo}` } = Astro.props
 const ratio = imageRatio(photo) ?? 9 / 16
 const start = { frames, framesX }
 
@@ -47,7 +49,7 @@ const tones = [
 <div
   class="fe"
   data-start={JSON.stringify(start)}
-  data-key={`exhale.cover-frames.${photo}`}
+  data-key={storageKey}
   data-cell={cell}
   data-contrast={contrast}
   style={`--fe-ratio: ${ratio}`}

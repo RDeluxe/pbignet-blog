@@ -1,6 +1,7 @@
 // @ts-check
 /**
- * cover-save — the "Save" button of the cover editor (`/ds/hero-pop-color`), dev server only.
+ * cover-save — the "Save" button of the cover editor (`/ds/hero-pop-color`) and of the cover
+ * tool on a post (`/writing/<slug>/cover/`), dev server only.
  *
  * An Astro integration whose only hook is `astro:server:setup`: the endpoint exists in
  * `astro dev` and nowhere else, never in a build. It writes the recipe the editor sends
@@ -44,6 +45,20 @@ function postFile(slug) {
   return null
 }
 
+/**
+ * A file of the site: a plain path, nothing climbing out, that exists in `public/` with one
+ * of these extensions.
+ * @param {unknown} src @param {RegExp} ext
+ */
+export function repoFile(src, ext) {
+  return typeof src === 'string'
+    && /^\/[\w./-]+$/.test(src)
+    && !src.includes('..')
+    && ext.test(src)
+    && existsSync(new URL(`.${src}`, PUBLIC))
+    && statSync(new URL(`.${src}`, PUBLIC)).isFile()
+}
+
 /** a photo of the repo: a path under `/photos/source/` that exists in `public/` */
 /** @param {unknown} src */
 export function repoPhoto(src) {
@@ -64,7 +79,7 @@ const INVISIBLE = /[\u0000-\u001F\u007F\u00AD\u200B-\u200F\u2060\uFEFF]/g
 function str(s) {
   if (INVISIBLE.test(s)) {
     INVISIBLE.lastIndex = 0
-    return `"${s.replace(/["\\]/g, c => `\\${c}`).replace(INVISIBLE, c => `\\u${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`)}"`
+    return `"${s.replace(/["\\]/g, c => `\\${c}`).replace(INVISIBLE, c => c === '\n' ? '\\n' : `\\u${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`)}"`
   }
   INVISIBLE.lastIndex = 0
   // plain when YAML reads it back as this very string, quoted otherwise
@@ -79,12 +94,14 @@ function str(s) {
   return `'${s.replace(/'/g, '\'\'')}'`
 }
 
-/** @param {unknown} v */
+/** @param {unknown} v @returns {string} the value, in flow style */
 function scalar(v) {
   if (typeof v === 'string')
     return str(v)
   if (Array.isArray(v))
     return `[${v.map(scalar).join(', ')}]`
+  if (v && typeof v === 'object')
+    return `{ ${Object.entries(v).filter(([, x]) => x != null).map(([k, x]) => `${k}: ${scalar(x)}`).join(', ')} }`
   return String(v)
 }
 
@@ -93,7 +110,8 @@ function scalar(v) {
  * @param {string} pad
  */
 function maskLines(m, pad) {
-  const keys = ['mode', 'ink', 'paper', 'contrast', 'brightness', 'cell', 'curve', 'pts'].filter(k => m[k] != null)
+  const order = ['mode', 'ink', 'paper', 'contrast', 'brightness', 'cell', 'curve', 'pts']
+  const keys = [...order, ...Object.keys(m).filter(k => !order.includes(k))].filter(k => m[k] != null)
   return keys.map((k, i) => `${pad}${i ? '  ' : '- '}${k}: ${scalar(m[k])}`)
 }
 
@@ -108,6 +126,11 @@ export function coverBlock(cover) {
       continue
     if (k === 'focal') {
       lines.push(`  focal: { x: ${v.x}, y: ${v.y} }`)
+    }
+    else if (k === 'frames') {
+      lines.push('  frames:')
+      for (const f of v)
+        lines.push(`    - ${scalar(f)}`)
     }
     else if (k === 'spot') {
       lines.push('  spot:')
@@ -194,6 +217,67 @@ export function withCover(text, { src, alt, recipe }) {
     },
   }
 
+  return replaceCover(text, fm, safeBlock(cover))
+}
+
+/** the cover kinds a block can carry (content.config.ts) */
+const KINDS = ['pop-color', 'video-dither']
+
+/**
+ * The cover tool's Save (CoverTool, on a post): the post's whole `cover:` block as the tool
+ * writes it, put in place of the file's. Only a `cover:` block of a known kind, whose still
+ * (and video) are files of the site; the fields the tool does not set (`kicker`, `place`,
+ * `method`, `vcap`, and the alt, which may be a translation's) are kept from the file.
+ * @param {string} text the whole file
+ * @param {string} sent the block
+ */
+export function withBlock(text, sent) {
+  const fm = text.match(/^---\n([\s\S]*?)\n---/)
+  if (!fm)
+    throw new Error('no frontmatter')
+  let parsed
+  try {
+    parsed = parse(sent)
+  }
+  catch {
+    throw new Error('the block is not YAML')
+  }
+  if (!parsed || typeof parsed !== 'object' || Object.keys(parsed).join() !== 'cover' || !parsed.cover || typeof parsed.cover !== 'object')
+    throw new Error('the block must be one `cover:` block')
+  const sentCover = parsed.cover
+  if (!KINDS.includes(sentCover.kind))
+    throw new Error(`unknown cover kind ${sentCover.kind}`)
+  if (!repoFile(sentCover.src, /\.(?:jpe?g|png|webp|avif)$/i))
+    throw new Error(`${sentCover.src} is not an image of the site (public/)`)
+  if (sentCover.kind === 'video-dither' ? !repoFile(sentCover.video, /\.(?:mp4|webm)$/i) : sentCover.video != null)
+    throw new Error(`${sentCover.video} is not a video of the site (public/), or not for this kind`)
+  const old = parse(fm[1])?.cover ?? {}
+  // the file's fields the tool does not set come right after the word, where they were; a
+  // translation keeps its own alt
+  /** @type {Record<string, any>} */
+  const cover = {}
+  for (const [k, v] of Object.entries(sentCover)) {
+    if (!KEPT.includes(k))
+      cover[k] = k === 'alt' ? (old.alt ?? v) : v
+    if (k === 'word')
+      KEPT.forEach(kk => old[kk] != null && (cover[kk] = old[kk]))
+  }
+  KEPT.forEach(k => old[k] != null && cover[k] == null && (cover[k] = old[k]))
+  // what the panel shows without reading it is not written over the file's (see withCover)
+  if (cover.titleX != null)
+    cover.titleX = unread(old.titleX, cover.titleX, /^-?[\d.]+%$/, '4%')
+  if (cover.height != null)
+    cover.height = unread(old.height, cover.height, /^[\d.]+vh$/, '100vh')
+  if (cover.spot && cover.spot.boil == null && old.spot?.boil != null)
+    cover.spot.boil = old.spot.boil
+  return replaceCover(text, fm, safeBlock(cover))
+}
+
+/**
+ * The file with its frontmatter's `cover:` block replaced, or added at its end.
+ * @param {string} text @param {RegExpMatchArray} fm @param {string} block
+ */
+function replaceCover(text, fm, block) {
   const lines = fm[1].split('\n')
   const start = lines.findIndex(l => l.startsWith('cover:'))
   let end = start
@@ -202,11 +286,11 @@ export function withCover(text, { src, alt, recipe }) {
     while (end < lines.length && !/^\S/.test(lines[end]))
       end++
   }
-  const block = safeBlock(cover).split('\n')
+  const blockLines = block.split('\n')
   if (start >= 0)
-    lines.splice(start, end - start, ...block)
+    lines.splice(start, end - start, ...blockLines)
   else
-    lines.push(...block)
+    lines.push(...blockLines)
   return text.replace(fm[0], () => `---\n${lines.join('\n')}\n---`)
 }
 
@@ -219,14 +303,23 @@ async function body(req) {
 }
 
 /**
- * @param {{ slug: string, translation?: boolean, src: string, alt?: string, recipe: Record<string, any> }} input
+ * Either the zone editor's recipe (`src`, `alt`, `recipe`) or the cover tool's whole block.
+ * @param {{ slug: string, translation?: boolean, src?: string, alt?: string, recipe?: Record<string, any>, block?: string }} input
  * @returns {string[]} the files written, relative to the repo
  */
-export function saveCover({ slug, translation, src, alt, recipe }) {
-  if (!repoPhoto(src))
-    throw new Error(`${src} is not a photo of the repo (public/photos/source/)`)
-  if (!recipe || typeof recipe !== 'object' || !recipe.spot)
-    throw new Error('no recipe')
+export function saveCover({ slug, translation, src, alt, recipe, block }) {
+  /** @type {(text: string) => string} */
+  let rewrite
+  if (typeof block === 'string') {
+    rewrite = text => withBlock(text, block)
+  }
+  else {
+    if (!repoPhoto(src))
+      throw new Error(`${src} is not a photo of the repo (public/photos/source/)`)
+    if (!recipe || typeof recipe !== 'object' || !recipe.spot)
+      throw new Error('no recipe')
+    rewrite = text => withCover(text, { src: /** @type {string} */ (src), alt, recipe })
+  }
   const file = postFile(slug)
   if (!file)
     throw new Error(`no post ${slug}`)
@@ -238,7 +331,7 @@ export function saveCover({ slug, translation, src, alt, recipe }) {
       files.push(otherFile)
   }
   // every file is rendered before any is written: a refusal leaves both untouched
-  const next = files.map(f => withCover(readFileSync(f, 'utf8'), { src, alt, recipe }))
+  const next = files.map(f => rewrite(readFileSync(f, 'utf8')))
   files.forEach((f, i) => writeFileSync(f, next[i]))
   return files.map(f => `src/content/writing/${f.pathname.split('/').pop()}`)
 }

@@ -1,0 +1,90 @@
+---
+/**
+ * CoverTool — the cover tool on the post itself: `/writing/<slug>/cover/` in `pnpm dev`.
+ *
+ * A designer's tool, dev only: the post's route has these pages in dev and nowhere else (a
+ * prerendered page never sees a query string, hence a path), and renders the tool in place
+ * of its CoverSlot. The post's own cover is mounted, of its own type or of the one
+ * `/writing/<slug>/cover/<type>/` asks for; the panel (SpotTweaks, key T) chooses the type, sets its
+ * frames, its screen and its title, and saves the whole `cover:` block into the post
+ * (scripts/cover-save.mjs). A framed type has the frame editor's board under the cover.
+ *
+ * The types: `video-frames` and `video` need the post's video (a video-dither cover); a
+ * post without frames starts framed with one frame, the whole image.
+ */
+import type { CollectionEntry } from 'astro:content'
+import CoverSlot from '../hero/CoverSlot.astro'
+import FrameEditor from './FrameEditor.astro'
+import HeroTypeSwitch from './HeroTypeSwitch.astro'
+import SpotTweaks from './SpotTweaks.astro'
+
+type Cover = NonNullable<CollectionEntry<'writing'>['data']['cover']>
+
+interface Props {
+  cover: Cover
+  fallbackTitle: string
+  /** the post, and its translation: Save writes there */
+  slug: string
+  translation?: string
+  /** the type the URL asks for; empty, the post's own */
+  type: string
+}
+
+const { cover, fallbackTitle, slug, translation, type: asked } = Astro.props
+
+const TYPES = [
+  { type: 'video-frames', label: 'Vidéo en cadres', video: true, framed: true },
+  { type: 'image-frames', label: 'Image en cadres', video: false, framed: true },
+  { type: 'video', label: 'Vidéo pleine', video: true, framed: false },
+  { type: 'pop-color', label: 'Pop color', video: false, framed: false },
+] as const
+
+const video = cover.kind === 'video-dither' ? cover.video : undefined
+const own = `${cover.kind === 'video-dither' ? 'video' : 'image'}${cover.frames ? '-frames' : ''}`
+  .replace(/^image$/, 'pop-color')
+const type = TYPES.find(t => t.type === asked && (video || !t.video)) ?? TYPES.find(t => t.type === own)!
+
+const links = TYPES.map(t => ({
+  label: t.label,
+  href: video || !t.video ? `/writing/${slug}/cover/${t.type}/` : undefined,
+  why: 'Cet article n’a pas de vidéo',
+}))
+
+// the cover as this type mounts it: a still drops the video's rate; a framed one keeps the
+// post's frames, or starts with the whole image
+const { kind: _kind, spot = {}, frames, framesX, focal, ...layout } = cover as Cover & { video?: string }
+delete (layout as { video?: string }).video
+const { fps: _fps, speed: _speed, ...still } = spot as typeof spot & { fps?: number, speed?: number }
+const typeFrames = type.framed ? (frames ?? [{ x: 0, y: 0, w: 100, h: 100 }]) : undefined
+const mounted: Cover = type.video
+  ? { ...layout, kind: 'video-dither', video: video!, spot, frames: typeFrames, framesX, focal: type.framed ? undefined : focal }
+  : { ...layout, kind: 'pop-color', spot: type.framed ? { ...still, pop: false } : still, frames: typeFrames, framesX, focal: type.framed ? undefined : focal }
+
+const tool = {
+  kind: mounted.kind,
+  type: type.type,
+  src: cover.src,
+  alt: cover.alt,
+  ...(type.video && { video }),
+  slug,
+  translation,
+}
+---
+
+<CoverSlot cover={mounted} fallbackTitle={fallbackTitle} />
+
+{typeFrames && (
+  <FrameEditor
+    photo={cover.src}
+    video={type.video ? video : undefined}
+    frames={typeFrames}
+    framesX={framesX}
+    cell={spot.cell}
+    contrast={spot.contrast}
+    storageKey={`exhale.cover-frames.${slug}`}
+  />
+)}
+
+<SpotTweaks cover={tool}>
+  <HeroTypeSwitch slot="type" types={links} current={`/writing/${slug}/cover/${type.type}/`} />
+</SpotTweaks>
