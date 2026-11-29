@@ -90,10 +90,10 @@ const posts = import.meta.env.DEV
     {import.meta.env.DEV && cover?.slug && (
       <label class="tw-file" id="tw-tool-media">
         <span>Image ou vidéo · ou dépose-la n’importe où</span>
-        <input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" />
+        <input type="file" accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm" />
       </label>
       <p class="tw-tool-note">
-        Rangée sans ses métadonnées (lieu, appareil). Le son d’une vidéo reste dans le fichier, muet à la lecture : à retirer avant la mise en ligne. L’alt reste l’ancien : à réécrire.
+        Le son d’une vidéo reste dans le fichier, muet à la lecture : à retirer avant la mise en ligne. L’alt reste l’ancien : à réécrire.
       </p>
     )}
     {cover && <div id="tw-frames"></div>}
@@ -2292,8 +2292,8 @@ const posts = import.meta.env.DEV
     if (!file || !TOOL?.slug || !label || !text)
       return
     const isVideo = /^video\/(?:mp4|webm)$/.test(file.type)
-    if (!isVideo && !/^image\/(?:jpeg|png|webp)$/.test(file.type)) {
-      text.textContent = `${file.name} : ni image (jpg, png, webp) ni vidéo (mp4, webm)`
+    if (!isVideo && !/^image\/(?:jpeg|png|webp|avif)$/.test(file.type)) {
+      text.textContent = `${file.name} : ni image (jpg, png, webp, avif) ni vidéo (mp4, webm)`
       label.dataset.tone = 'bad'
       return
     }
