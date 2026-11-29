@@ -48,7 +48,7 @@ const { kind, widths, frameKey } = Astro.props
 
 <script>
 import type { FileWidths, Width } from '../../lib/cover-widths'
-import { ABOVE, FRAME_KEYS, INHERIT, LABEL, ownAt, VIEWPORT, viewWidth, WIDTH_EVENT, widthKey, WORK_EVENT } from '../../lib/cover-widths'
+import { ABOVE, contentColumn, FRAME_KEYS, INHERIT, inkBox, LABEL, ownAt, VIEWPORT, viewWidth, WIDTH_EVENT, widthKey, WORK_EVENT } from '../../lib/cover-widths'
 
 const root = document.querySelector<HTMLElement>('.cw')
 if (root && viewWidth()) {
@@ -56,6 +56,7 @@ if (root && viewWidth()) {
   root.hidden = true
   // nor the masthead nor the dev toolbar: the view is the cover, from its top
   document.documentElement.toggleAttribute('data-cw-view', true)
+  guideColumn()
 }
 else if (root) {
   const file = JSON.parse(root.dataset.widths ?? '{}') as FileWidths
@@ -131,6 +132,47 @@ else if (root) {
   document.addEventListener(WORK_EVENT, paint)
   paint()
 }
+
+/**
+ * In a width's view, the masthead is gone, and with it the line the title is set against:
+ * two guides draw the content column's edges over the cover, and a tag says by how much
+ * the title leaves the column, or how far it sits inside it.
+ */
+function guideColumn(): void {
+  const hero = document.querySelector<HTMLElement>('.post-hero')
+  const word = hero?.querySelector<HTMLElement>('.ph-word')
+  if (!hero || !word)
+    return
+  const lines = [0, 1].map(() => {
+    const l = document.createElement('div')
+    l.className = 'cw-col'
+    document.body.append(l)
+    return l
+  })
+  const tag = document.createElement('div')
+  tag.className = 'cw-col-tag'
+  document.body.append(tag)
+  const tick = (): void => {
+    const [left, right] = contentColumn(document)
+    const h = hero.getBoundingClientRect()
+    const t = inkBox(word)
+    lines.forEach((l, i) => Object.assign(l.style, { left: `${(i ? right : left) + scrollX}px`, top: `${h.top + scrollY}px`, height: `${h.height}px` }))
+    // the view is scaled down in the strip: the tag keeps a readable size there
+    const shown = window.frameElement?.getBoundingClientRect().width || innerWidth
+    tag.style.fontSize = `${12 * innerWidth / shown}px`
+    const out = Math.round(left - t.left)
+    const over = Math.round(t.right - right)
+    tag.textContent = out > 0
+      ? `titre : ${out} px hors colonne à gauche`
+      : over > 0
+        ? `titre : ${over} px hors colonne à droite`
+        : out === 0 ? 'titre : calé sur la colonne' : `titre : ${-out} px dans la colonne`
+    tag.toggleAttribute('data-out', out > 0 || over > 0)
+    Object.assign(tag.style, { left: `${left + scrollX}px`, top: `${t.bottom + scrollY + 8}px` })
+    requestAnimationFrame(tick)
+  }
+  tick()
+}
 </script>
 
 <style>
@@ -146,6 +188,29 @@ else if (root) {
     color: var(--ink);
   }
   /* a width's view shows the cover from its top: no masthead over it, no dev toolbar */
+  /* the content column's guides in a width's view, and the title's distance to it */
+  :global(.cw-col) {
+    position: absolute;
+    z-index: 50;
+    width: 0;
+    border-left: 1px dashed var(--riso-red);
+    pointer-events: none;
+  }
+  :global(.cw-col-tag) {
+    position: absolute;
+    z-index: 50;
+    padding: 2px 6px;
+    background: var(--paper);
+    border: 1px solid var(--ink);
+    font-family: var(--mono);
+    color: var(--ink);
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  :global(.cw-col-tag[data-out]) {
+    border-color: var(--riso-red);
+    color: var(--riso-red-ink);
+  }
   .cw[hidden],
   :global(html[data-cw-view] .mast),
   :global(html[data-cw-view] astro-dev-toolbar) {

@@ -82,6 +82,7 @@ const widthSetting = z.object({
   focal: z.object({ x: z.number(), y: z.number() }).partial(),
   frames: coverFrames,
   framesX: z.number().min(0).max(1),
+  framesY: z.number().min(0).max(1),
   spot: spotRecipe.extend({ speed: z.number() }).partial(),
 }).partial()
 
@@ -116,6 +117,8 @@ const coverLayout = z.object({
   frames: coverFrames.optional(),
   /** where the image's rectangle sits across the cover, 0 left … 1 right */
   framesX: z.number().min(0).max(1).optional(),
+  /** where it sits down the cover, 0 top … 1 bottom; 0.5, the default, centres it */
+  framesY: z.number().min(0).max(1).optional(),
   /** the cover at 1080, 720 and on mobile: what each width sets over the one above */
   widths: z.object({ 1080: widthSetting, 720: widthSetting, mobile: widthSetting }).partial().optional(),
 })

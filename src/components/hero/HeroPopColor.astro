@@ -118,6 +118,8 @@ interface Props {
   frames?: CoverFrame[]
   /** where the image's rectangle sits across the cover, 0 left … 1 right (frames only) */
   framesX?: number
+  /** where it sits down the cover, 0 top … 1 bottom (frames only): 0.5 centres it */
+  framesY?: number
   /**
    * The cover at 1080, 720 and on mobile: what each width sets over the one above it, frames
    * included (cf. `src/lib/cover-widths.ts`). A cover framed or not stays so at every width.
@@ -144,6 +146,7 @@ const {
   spot = {},
   frames,
   framesX = 0.5,
+  framesY = 0.5,
   widths,
 } = Astro.props
 
@@ -168,7 +171,7 @@ const vars = {
   phTitleYBase: titleY,
   phTitleYMobile: titleYMobile ?? titleY,
   ...(titleScale != null && { phTitleScale: titleScale }),
-  ...(framed && { phRatio: ratio, phFramesX: framesX }),
+  ...(framed && { phRatio: ratio, phFramesX: framesX, phFramesY: framesY }),
   // the image pushed to the right leaves the title the paper on its left, and no more
   ...(framed && framesX >= ROOM_FROM && { phTitleRoom: TITLE_ROOM }),
 }
@@ -196,7 +199,7 @@ let wordGroups: { word: string, fw: string }[] = []
 let frameGroups: { frames: CoverFrame[], fw: string, id: string }[] = []
 let freeAt: string | undefined
 if (widthsOn) {
-  const L = resolveWidths({ word: title, titleX, titleY, titleYMobile, titleInk, titleScale, height, focal, spot, frames, framesX, widths })
+  const L = resolveWidths({ word: title, titleX, titleY, titleYMobile, titleInk, titleScale, height, focal, spot, frames, framesX, framesY, widths })
   const looks = {} as Record<Width, WidthLook>
   widthRecipes = {}
   for (const w of WIDTHS) {
@@ -205,6 +208,7 @@ if (widthsOn) {
     // framed or not is the cover's: a width changes its frames, never takes them all away
     const wFrames = framed ? (l.frames?.length ? l.frames : frames!) : []
     const wFramesX = l.framesX ?? framesX
+    const wFramesY = l.framesY ?? framesY
     const wPaper = wSpot.paper ?? [74, 78, 62]
     looks[w] = { word: l.word ?? title, frames: wFrames }
     widthVars = {
@@ -215,7 +219,7 @@ if (widthsOn) {
       [`phTitleY-${w}`]: l.titleY ?? titleY,
       [`phInk-${w}`]: `var(--cover-ink-${l.titleInk ?? titleInk})`,
       ...(l.titleScale != null && { [`phTitleScale-${w}`]: l.titleScale }),
-      ...(framed && { [`phFramesX-${w}`]: wFramesX }),
+      ...(framed && { [`phFramesX-${w}`]: wFramesX, [`phFramesY-${w}`]: wFramesY }),
       ...(framed && wFramesX >= ROOM_FROM && { [`phTitleRoom-${w}`]: TITLE_ROOM }),
     }
     const wOwn = wSpot.masks ?? []
@@ -255,7 +259,7 @@ const styleVars = widthsOn ? { ...widthVars, ...(framed && { phRatio: ratio }) }
   data-screen-label="Cover"
   data-recipe={JSON.stringify(engine)}
   data-own-masks={framed ? ownMasks.length : undefined}
-  data-frames={framed ? JSON.stringify({ frames, framesX }) : undefined}
+  data-frames={framed ? JSON.stringify({ frames, framesX, framesY }) : undefined}
   data-title-free={framed && titleYMobile && !widthsOn ? '' : undefined}
   data-widths={widthsOn ? '' : undefined}
   data-recipes={widthsOn ? JSON.stringify(widthRecipes) : undefined}
@@ -360,7 +364,7 @@ import { Topo } from '../../scripts/texture'
 const SVG = 'http://www.w3.org/2000/svg'
 
 /** a framed cover's windows, and where its image's rectangle sits across it */
-interface FramesLayout { frames: CoverFrame[], framesX: number }
+interface FramesLayout { frames: CoverFrame[], framesX: number, framesY: number }
 
 /**
  * the clip path's rects, and the frames drawn over them; the spans take the stage's scoping
@@ -392,7 +396,7 @@ function drawFrames(stage: HTMLElement, frames: CoverFrame[]): void {
 
 /**
  * The design tools' hold on a framed cover (`/ds/cover-frames`), exposed on its element:
- * its frames (`setFrames`), its image's place (`setFramesX`, the title's room follows), and
+ * its frames (`setFrames`), its image's place (`setFramesX`, the title's room follows, and `setFramesY`), and
  * the recipe's own zones (`setOwnMasks`), which the engine sees before the frames' looks.
  * Each change of the layout is told by a `cover:frames` event. Nothing here runs unless a
  * tool calls it.
@@ -424,6 +428,11 @@ function holdFrames(hero: HTMLElement, stage: HTMLElement, handle: SpotHeroHandl
       layout.framesX = x
       setVar(hero, '--phFramesX', String(x))
       setVar(hero, '--phTitleRoom', x >= ROOM_FROM ? TITLE_ROOM : null)
+      told()
+    },
+    setFramesY(y: number) {
+      layout.framesY = y
+      setVar(hero, '--phFramesY', String(y))
       told()
     },
     setOwnMasks(masks: SpotMask[]) {
@@ -526,12 +535,12 @@ document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
   }
   .ph-stage {
     position: absolute;
-    top: 50%;
+    /* down the cover by `framesY`, between the stage's pads: 0.5 centres it */
+    top: calc(var(--ph-stage-pad) + (100cqh - 2 * var(--ph-stage-pad) - var(--ph-stage-w) / var(--phRatio)) * var(--phFramesY, 0.5));
     left: calc(var(--gutter) + (100cqw - 2 * var(--gutter) - var(--ph-stage-w)) * var(--phFramesX));
     z-index: 2;
     width: var(--ph-stage-w);
     aspect-ratio: var(--phRatio);
-    transform: translateY(-50%);
   }
   .ph-media {
     position: absolute;
@@ -593,6 +602,9 @@ document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
       left: auto;
       order: 1;
       margin-left: calc((100cqw - var(--ph-stage-w)) * var(--phFramesX));
+      /* stacked, `framesY` moves the image up or down from its place in the column, by at most
+         a fifth of the screen: up under the title to nest it, never above the cover's top */
+      margin-top: max(calc(-1 * clamp(72px, 11svh, 112px)), calc((var(--phFramesY, 0.5) - 0.5) * 40svh));
       transform: none;
     }
     .post-hero[data-framed] .ph-kicker,
@@ -804,6 +816,7 @@ document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
     --phTitleYMobile: var(--phTitleY-1440);
     --phTitleScale: var(--phTitleScale-1440);
     --phFramesX: var(--phFramesX-1440);
+    --phFramesY: var(--phFramesY-1440);
     --phTitleRoom: var(--phTitleRoom-1440);
     --phClip: var(--phClip-1440);
     --phInk: var(--phInk-1440);
@@ -820,6 +833,7 @@ document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
       --phTitleYMobile: var(--phTitleY-1080);
       --phTitleScale: var(--phTitleScale-1080);
       --phFramesX: var(--phFramesX-1080);
+      --phFramesY: var(--phFramesY-1080);
       --phTitleRoom: var(--phTitleRoom-1080);
       --phClip: var(--phClip-1080);
       --phInk: var(--phInk-1080);
@@ -837,6 +851,7 @@ document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
       --phTitleYMobile: var(--phTitleY-720);
       --phTitleScale: var(--phTitleScale-720);
       --phFramesX: var(--phFramesX-720);
+      --phFramesY: var(--phFramesY-720);
       --phTitleRoom: var(--phTitleRoom-720);
       --phClip: var(--phClip-720);
       --phInk: var(--phInk-720);
@@ -854,6 +869,7 @@ document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
       --phTitleYMobile: var(--phTitleY-mobile);
       --phTitleScale: var(--phTitleScale-mobile);
       --phFramesX: var(--phFramesX-mobile);
+      --phFramesY: var(--phFramesY-mobile);
       --phTitleRoom: var(--phTitleRoom-mobile);
       --phClip: var(--phClip-mobile);
       --phInk: var(--phInk-mobile);

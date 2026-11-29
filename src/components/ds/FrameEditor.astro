@@ -11,7 +11,9 @@ import type { FileWidths } from '../../lib/cover-widths'
  * frames and writes them, in percent of the image, into the whole `cover:` block.
  *
  * Drawing: drag on the image to draw a frame, drag a frame to move it, drag a corner to
- * resize it, Delete removes the selected one, the arrows nudge it (Shift: by 2%). The work
+ * resize it, Delete removes the selected one, the arrows nudge it (Shift: by 2%). A frame's
+ * edges and middle catch on the image's and the other frames', a guide showing the line
+ * (Alt: free). The work
  * persists in localStorage; « Revenir à la page » drops it for the frames the page gives.
  *
  * Each frame carries its look, set on the selected one: the cover's screen, a screen of its
@@ -27,6 +29,7 @@ interface Props {
   /** the frames the page mounts: the editor starts there */
   frames: CoverFrame[]
   framesX?: number
+  framesY?: number
   /** the cover's own screen: where a frame's screen starts, and the step of its cell */
   cell?: number
   contrast?: number
@@ -36,9 +39,9 @@ interface Props {
   widths?: FileWidths
 }
 
-const { photo, video, frames, framesX = 0.5, cell = 3, contrast = 1, storageKey = `exhale.cover-frames.${photo}`, widths = {} } = Astro.props
+const { photo, video, frames, framesX = 0.5, framesY = 0.5, cell = 3, contrast = 1, storageKey = `exhale.cover-frames.${photo}`, widths = {} } = Astro.props
 const ratio = imageRatio(photo) ?? 9 / 16
-const start = { frames, framesX }
+const start = { frames, framesX, framesY }
 
 /** the tones a frame's screen can take: the cover's ink, then the blog's inks (tokens) */
 const tones = [
@@ -72,11 +75,12 @@ const tones = [
       <rect x="0" y="0" width="100" height="100" class="fe-veil-fill" mask="url(#fe-veil-mask)"></rect>
     </svg>
     <div class="fe-rects"></div>
+    <div class="fe-guides" aria-hidden="true"></div>
   </div>
 
   <aside class="fe-side" aria-label="Les cadres">
     <div class="fe-sec">Cadres</div>
-    <p class="fe-help">Glisse sur l’image pour dessiner un cadre. Glisse un cadre pour le déplacer, un coin pour le redimensionner. Suppr l’efface, les flèches le poussent.</p>
+    <p class="fe-help">Glisse sur l’image pour dessiner un cadre. Glisse un cadre pour le déplacer, un coin pour le redimensionner : ses bords s’aimantent à ceux de l’image et des autres cadres (Alt : libre). Suppr l’efface, les flèches le poussent.</p>
     <ol class="fe-list"></ol>
     <div class="fe-actions">
       <button class="fe-btn" type="button" data-act="delete">Supprimer</button>
@@ -117,8 +121,15 @@ const tones = [
     <div class="fe-sec">Place de l’image dans la cover</div>
     <label class="fe-row">
       <span class="fe-lbl">Gauche … droite <output data-out="framesX">{framesX}</output></span>
-      <input class="tw-range" type="range" data-knob="framesX" min="0" max="1" step="0.01" value={framesX} />
+      <input class="tw-range" type="range" data-knob="framesX" min="0" max="1" step="0.01" value={framesX} list="fe-steps" />
     </label>
+    <label class="fe-row">
+      <span class="fe-lbl">Haut … bas <output data-out="framesY">{framesY}</output></span>
+      <input class="tw-range" type="range" data-knob="framesY" min="0" max="1" step="0.01" value={framesY} list="fe-steps" />
+    </label>
+    <datalist id="fe-steps">
+      {[0, 0.25, 0.5, 0.75, 1].map(v => <option value={v}></option>)}
+    </datalist>
 
   </aside>
 </div>
@@ -129,13 +140,18 @@ import type { CoverFrame } from '../hero/HeroPopColor.astro'
 import { viewWidth, WIDTH_EVENT, widthKey, WORK_EVENT, workAt } from '../../lib/cover-widths'
 import { hasLook } from '../../lib/frame-looks'
 
-type FramedHero = HTMLElement & { setFrames?: (f: CoverFrame[]) => void, setFramesX?: (x: number) => void }
-interface State { frames: CoverFrame[], framesX: number }
+type FramedHero = HTMLElement & { setFrames?: (f: CoverFrame[]) => void, setFramesX?: (x: number) => void, setFramesY?: (y: number) => void }
+interface State { frames: CoverFrame[], framesX: number, framesY?: number }
 
 const SVG = 'http://www.w3.org/2000/svg'
 const MIN = 2 // a frame is never smaller than 2% of the image, on either side
 const round = (v: number) => Math.round(v * 10) / 10
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+/** the image's place catches on these steps, when this near */
+const PLACE_STEPS = [0, 0.25, 0.5, 0.75, 1]
+const PLACE_CATCH = 0.03
+/** how near, in pixels of the board, a frame's edge catches on a line */
+const SNAP_PX = 6
 
 const root = document.querySelector<HTMLElement>('.fe')
 if (root) {
@@ -148,11 +164,13 @@ if (root) {
   let key = widthKey(base, width)
   const board = root.querySelector<HTMLElement>('.fe-board')!
   const layer = root.querySelector<HTMLElement>('.fe-rects')!
+  const guides = root.querySelector<HTMLElement>('.fe-guides')!
   const holes = root.querySelector<SVGGElement>('.fe-holes')!
   // the frames' settings: in the cover tool's panel when it has a place for them (#tw-frames)
   const side = root.querySelector<HTMLElement>('.fe-side')!
   const list = root.querySelector<HTMLOListElement>('.fe-list')!
   const xKnob = root.querySelector<HTMLInputElement>('[data-knob="framesX"]')!
+  const yKnob = root.querySelector<HTMLInputElement>('[data-knob="framesY"]')!
   // the editor's video never makes a sound, whatever its file carries
   root.querySelectorAll('video').forEach((v) => {
     v.muted = true
@@ -183,6 +201,7 @@ if (root) {
   const load = (): State => structuredClone(workAt(width, base, file, top, parse, (above, own) => ({
     frames: own.frames ?? above.frames,
     framesX: own.framesX ?? above.framesX,
+    framesY: own.framesY ?? above.framesY,
   })))
   let state = load()
   let selected = -1
@@ -269,9 +288,12 @@ if (root) {
     syncLook()
     xKnob.value = String(state.framesX)
     side.querySelector('[data-out="framesX"]')!.textContent = String(state.framesX)
+    yKnob.value = String(state.framesY ?? 0.5)
+    side.querySelector('[data-out="framesY"]')!.textContent = String(state.framesY ?? 0.5)
     document.querySelectorAll<FramedHero>('.post-hero[data-framed]').forEach((hero) => {
       hero.setFrames?.(state.frames)
       hero.setFramesX?.(state.framesX)
+      hero.setFramesY?.(state.framesY ?? 0.5)
     })
     if (save) {
       localStorage.setItem(key, JSON.stringify(state))
@@ -328,20 +350,69 @@ if (root) {
     render(false)
   })
 
+  /* the lines a frame catches on: the image's edges and middle, the other frames' too */
+  const linesBut = (skip: number): { x: number[], y: number[] } => {
+    const x = [0, 50, 100]
+    const y = [0, 50, 100]
+    state.frames.forEach((f, i) => {
+      if (i === skip)
+        return
+      x.push(f.x, f.x + f.w / 2, f.x + f.w)
+      y.push(f.y, f.y + f.h / 2, f.y + f.h)
+    })
+    return { x, y }
+  }
+  /** the shift bringing the nearest of these edges onto a line, if within the catch */
+  const catchOn = (edges: number[], lines: number[], within: number): { d: number, at?: number } => {
+    let best: { d: number, at?: number } = { d: 0 }
+    let gap = within
+    for (const e of edges) {
+      for (const l of lines) {
+        if (Math.abs(l - e) <= gap) {
+          gap = Math.abs(l - e)
+          best = { d: l - e, at: l }
+        }
+      }
+    }
+    return best
+  }
+  const showGuides = (gx?: number, gy?: number): void => {
+    guides.replaceChildren(...[gx != null && ['x', gx], gy != null && ['y', gy]].filter(Boolean).map(([axis, v]) => {
+      const g = el('span', `fe-guide fe-guide-${axis}`)
+      g.style.setProperty(axis === 'x' ? 'left' : 'top', `${v}%`)
+      return g
+    }))
+  }
+
   board.addEventListener('pointermove', (e) => {
     if (!drag)
       return
-    const [px, py] = at(e)
-    if (drag.kind === 'draw') {
-      state.frames[selected] = span(drag.x0, drag.y0, px, py)
-    }
-    else if (drag.kind === 'size') {
-      state.frames[drag.i] = span(drag.ax, drag.ay, px, py)
+    let [px, py] = at(e)
+    const b = board.getBoundingClientRect()
+    const wx = e.altKey ? -1 : SNAP_PX / b.width * 100
+    const wy = e.altKey ? -1 : SNAP_PX / b.height * 100
+    const lines = linesBut(drag.kind === 'draw' ? selected : drag.i)
+    if (drag.kind === 'move') {
+      const f = state.frames[drag.i]
+      const x = clamp(px - drag.dx, 0, 100 - f.w)
+      const y = clamp(py - drag.dy, 0, 100 - f.h)
+      const cx = catchOn([x, x + f.w / 2, x + f.w], lines.x, wx)
+      const cy = catchOn([y, y + f.h / 2, y + f.h], lines.y, wy)
+      f.x = round(clamp(x + cx.d, 0, 100 - f.w))
+      f.y = round(clamp(y + cy.d, 0, 100 - f.h))
+      showGuides(cx.at, cy.at)
     }
     else {
-      const f = state.frames[drag.i]
-      f.x = round(clamp(px - drag.dx, 0, 100 - f.w))
-      f.y = round(clamp(py - drag.dy, 0, 100 - f.h))
+      // drawing or resizing: the corner being dragged catches
+      const cx = catchOn([px], lines.x, wx)
+      const cy = catchOn([py], lines.y, wy)
+      px += cx.d
+      py += cy.d
+      showGuides(cx.at, cy.at)
+      if (drag.kind === 'draw')
+        state.frames[selected] = span(drag.x0, drag.y0, px, py)
+      else
+        state.frames[drag.i] = span(drag.ax, drag.ay, px, py)
     }
     render(false)
   })
@@ -362,6 +433,7 @@ if (root) {
       }
     }
     drag = null
+    showGuides()
     render()
   }
   board.addEventListener('pointerup', end)
@@ -442,8 +514,20 @@ if (root) {
     })
   }
 
+  /* the image's place goes by steps: it catches on 0, ¼, ½, ¾ and 1 when near (Alt: free) */
+  let alt = false
+  document.addEventListener('keydown', e => alt = e.altKey)
+  document.addEventListener('keyup', e => alt = e.altKey)
+  const notch = (v: number): number => {
+    const near = PLACE_STEPS.find(s => Math.abs(s - v) <= PLACE_CATCH)
+    return alt || near == null ? v : near
+  }
   xKnob.addEventListener('input', () => {
-    state.framesX = Number(xKnob.value)
+    state.framesX = notch(Number(xKnob.value))
+    render()
+  })
+  yKnob.addEventListener('input', () => {
+    state.framesY = notch(Number(yKnob.value))
     render()
   })
 
@@ -576,6 +660,18 @@ if (root) {
     position: absolute;
     inset: 0;
   }
+  /* the line a frame caught on, while dragging: across the whole image */
+  .fe-guides {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .fe-guide {
+    position: absolute;
+    background: var(--riso-red);
+  }
+  .fe-guide-x { top: 0; bottom: 0; width: 1px; margin-left: -0.5px; }
+  .fe-guide-y { left: 0; right: 0; height: 1px; margin-top: -0.5px; }
   .fe-rect {
     position: absolute;
     outline: 1px solid var(--ink);

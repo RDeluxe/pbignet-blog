@@ -56,7 +56,7 @@ const links = TYPES.map(t => ({
 // post's frames, or starts with the whole image
 // the hero on the page is 1440's: the other widths are the strip's, set over it (cover-widths.ts)
 const widths = fileOverrides(cover)
-const { kind: _kind, spot = {}, frames, framesX, focal, ...layout } = cover as Cover & { video?: string }
+const { kind: _kind, spot = {}, frames, framesX, framesY, focal, ...layout } = cover as Cover & { video?: string }
 delete (layout as { video?: string }).video
 delete (layout as { widths?: unknown }).widths
 delete (layout as { titleYMobile?: string }).titleYMobile
@@ -70,8 +70,8 @@ if (typeFrames && !frames) {
     delete own.titleInk
 }
 const mounted: Cover = type.video
-  ? { ...layout, kind: 'video-dither', video: video!, spot, frames: typeFrames, framesX, focal: type.framed ? undefined : focal }
-  : { ...layout, kind: 'pop-color', spot: type.framed ? { ...still, pop: false } : still, frames: typeFrames, framesX, focal: type.framed ? undefined : focal }
+  ? { ...layout, kind: 'video-dither', video: video!, spot, frames: typeFrames, framesX, framesY, focal: type.framed ? undefined : focal }
+  : { ...layout, kind: 'pop-color', spot: type.framed ? { ...still, pop: false } : still, frames: typeFrames, framesX, framesY, focal: type.framed ? undefined : focal }
 
 const frameKey = `exhale.cover-frames.${slug}`
 const tool = {
@@ -83,7 +83,7 @@ const tool = {
   slug,
   translation,
   widths,
-  ...(typeFrames && { frameKey, frames: { frames: typeFrames, framesX } }),
+  ...(typeFrames && { frameKey, frames: { frames: typeFrames, framesX, framesY } }),
 }
 ---
 
@@ -97,6 +97,7 @@ const tool = {
     video={type.video ? video : undefined}
     frames={typeFrames}
     framesX={framesX}
+    framesY={framesY}
     cell={spot.cell}
     contrast={spot.contrast}
     storageKey={frameKey}

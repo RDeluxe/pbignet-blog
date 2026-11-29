@@ -49,7 +49,7 @@ interface Props {
     widths?: FileWidths
     /** a framed cover: where the frame editor keeps its work, and the frames the page mounts */
     frameKey?: string
-    frames?: { frames: unknown[], framesX?: number }
+    frames?: { frames: unknown[], framesX?: number, framesY?: number }
   }
 }
 const { cover } = Astro.props
@@ -178,7 +178,7 @@ const posts = import.meta.env.DEV
 <script>
   import type { FileWidths, Width, WidthOverride } from '../../lib/cover-widths'
   import type { SpotGround, SpotHeroHandle, SpotHeroOptions, SpotMask } from '../../lib/spot-hero'
-  import { ABOVE, hasFrames, hasSetting, LABEL, ownAt, viewWidth, WIDTH_EVENT, widthKey, WIDTHS, WORK_EVENT, workAt } from '../../lib/cover-widths'
+  import { ABOVE, contentColumn, hasFrames, hasSetting, inkBox, LABEL, ownAt, viewWidth, WIDTH_EVENT, widthKey, WIDTHS, WORK_EVENT, workAt } from '../../lib/cover-widths'
   import { traceZone } from '../../lib/spot-hero'
   import { Topo } from '../../scripts/texture'
 
@@ -260,7 +260,7 @@ const posts = import.meta.env.DEV
   const FILE: FileWidths = TOOL?.widths ?? {}
   const VIEW = TOOL ? viewWidth() : null
   let width: Width = VIEW ?? '1440'
-  interface FrameWork { frames: Record<string, unknown>[], framesX: number }
+  interface FrameWork { frames: Record<string, unknown>[], framesX: number, framesY?: number }
 
   /** a zone in the editor: `off` keeps it in the list but out of the render and the recipe */
   type EdZone = SpotMask & { off?: boolean }
@@ -854,11 +854,59 @@ const posts = import.meta.env.DEV
     ]
   }
 
+  /*
+   * A framed cover's title catches on the image's and the frames' edges, its left or top
+   * and its right or bottom alike, and never leaves the cover (Alt: free). The edges are
+   * read in the view of the width being set, where the cover has that width's own layout.
+   */
+  const TITLE_CATCH = 1.5 // percent of the cover
+  let altDown = false
+  addEventListener('keydown', e => altDown = e.altKey)
+  addEventListener('keyup', e => altDown = e.altKey)
+  function titleAt(k: 'titleX' | 'titleY', v: number): number {
+    if (!FRAMED)
+      return v
+    const view = document.querySelector<HTMLIFrameElement>(`.cw-frame[src$="view=${width}"]`)?.contentDocument
+    const h = (view ?? document).querySelector<HTMLElement>('.post-hero[data-framed]')
+    const word = h?.querySelector<HTMLElement>('.ph-word')
+    // stacked in the column, the title is not placed by X and Y
+    if (!h || !word || getComputedStyle(word).position !== 'absolute')
+      return v
+    const across = k === 'titleX'
+    const hb = h.getBoundingClientRect()
+    const size = across ? hb.width : hb.height
+    const span = (b: DOMRect) => (across ? [b.left - hb.left, b.right - hb.left] : [b.top - hb.top, b.bottom - hb.top]).map(p => p / size * 100)
+    const wb = inkBox(word)
+    const own = (across ? wb.width : wb.height) / size * 100
+    const edges = [h.querySelector<HTMLElement>('.ph-stage'), ...h.querySelectorAll<HTMLElement>('.ph-frame')]
+      .map(e => e?.getBoundingClientRect())
+      .filter((b): b is DOMRect => Boolean(b && b.width && b.height))
+      .flatMap(span)
+    // across, the content column's edges too: the line the masthead sets on the page
+    if (across && view) {
+      const [left, right] = contentColumn(view)
+      edges.push(...[left, right].map(p => (p - hb.left) / size * 100))
+    }
+    let out = v
+    if (!altDown) {
+      let gap = TITLE_CATCH
+      for (const l of edges) {
+        for (const at of [l, l - own]) {
+          if (Math.abs(at - v) <= gap) {
+            gap = Math.abs(at - v)
+            out = at
+          }
+        }
+      }
+    }
+    return Math.round(Math.min(Math.max(out, 0), Math.max(0, 100 - own)) * 10) / 10
+  }
+
   /** a framed cover's frames at a width, as the frame editor keeps them */
   function framesAt(w: Width): FrameWork | null {
     if (!TOOL?.frameKey || !TOOL.frames)
       return null
-    const start: FrameWork = { frames: TOOL.frames.frames, framesX: TOOL.frames.framesX ?? 0.5 }
+    const start: FrameWork = { frames: TOOL.frames.frames, framesX: TOOL.frames.framesX ?? 0.5, framesY: TOOL.frames.framesY ?? 0.5 }
     const parse = (raw: string | null): FrameWork | null => {
       try {
         const f = JSON.parse(raw ?? 'null') as FrameWork | null
@@ -871,6 +919,7 @@ const posts = import.meta.env.DEV
     return workAt(w, TOOL.frameKey, FILE, () => parse(localStorage.getItem(TOOL.frameKey!)) ?? start, parse, (above, own) => ({
       frames: (own.frames as FrameWork['frames'] | undefined) ?? above.frames,
       framesX: own.framesX ?? above.framesX,
+      framesY: own.framesY ?? above.framesY,
     }))
   }
 
@@ -913,6 +962,8 @@ const posts = import.meta.env.DEV
       lines.push(`${pad}frames:`, ...f.frames.map(x => `${pad}  - ${yamlVal(x)}`))
     if (f && fu && f.framesX !== fu.framesX)
       lines.push(`${pad}framesX: ${num(f.framesX)}`)
+    if (f && fu && (f.framesY ?? 0.5) !== (fu.framesY ?? 0.5))
+      lines.push(`${pad}framesY: ${num(f.framesY ?? 0.5)}`)
     return lines.length ? [`    ${w === 'mobile' ? 'mobile' : `'${w}'`}:`, ...lines] : []
   }
 
@@ -939,6 +990,7 @@ const posts = import.meta.env.DEV
             '  frames:',
             ...layout.frames.map(f => `    - ${yamlVal(f)}`),
             `  framesX: ${num(layout.framesX)}`,
+            ...((layout.framesY ?? 0.5) !== 0.5 ? [`  framesY: ${num(layout.framesY!)}`] : []),
           ]
         : [`  focal: ${yamlVal(r.focal)}`]),
       '  spot:',
@@ -1174,7 +1226,10 @@ const posts = import.meta.env.DEV
         r.max = String(knob.max)
         r.step = String(knob.step)
         r.setAttribute('aria-label', knob.label)
-        r.addEventListener('input', () => commit(knob.k, Number.parseFloat(r.value) as never))
+        r.addEventListener('input', () => {
+          const v = Number.parseFloat(r.value)
+          commit(knob.k, (knob.k === 'titleX' || knob.k === 'titleY' ? titleAt(knob.k, v) : v) as never)
+        })
         row.appendChild(r)
       }
       else if (knob.type === 'text') {

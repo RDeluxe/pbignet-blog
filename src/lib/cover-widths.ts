@@ -56,6 +56,7 @@ export interface WidthOverride {
   focal?: { x?: number, y?: number }
   frames?: CoverFrame[]
   framesX?: number
+  framesY?: number
   spot?: Record<string, unknown>
 }
 
@@ -162,7 +163,7 @@ export function ownAt(w: Width, key: string, file: FileWidths, has: (own: WidthO
 }
 
 /** a width's frames, the part of its setting the frame editor holds */
-export const FRAME_KEYS = ['frames', 'framesX'] as const
+export const FRAME_KEYS = ['frames', 'framesX', 'framesY'] as const
 export const hasFrames = (own: WidthOverride): boolean => FRAME_KEYS.some(k => own[k] != null)
 export const hasSetting = (own: WidthOverride): boolean => Object.keys(own).some(k => !(FRAME_KEYS as readonly string[]).includes(k))
 
@@ -175,3 +176,26 @@ export function viewWidth(): Width | null {
 /** the cover tool's events: the width being set, and a change of the work at a width */
 export const WIDTH_EVENT = 'cover:width'
 export const WORK_EVENT = 'cover:work'
+
+/**
+ * The page's content column (the masthead's, Section's: --maxw centred, --gutter inside) as
+ * left and right in the document's px. The width views hide the masthead, so a cover's title
+ * is set against this instead. A probe of inline styles: no component scope to match.
+ */
+export function contentColumn(doc: Document): [number, number] {
+  const probe = doc.createElement('div')
+  probe.style.cssText = 'position:absolute;top:0;left:0;right:0;height:0;visibility:hidden;max-width:var(--maxw);margin:0 auto;padding:0 var(--gutter);box-sizing:border-box'
+  doc.body.append(probe)
+  const b = probe.getBoundingClientRect()
+  const s = getComputedStyle(probe)
+  const edges: [number, number] = [b.left + Number.parseFloat(s.paddingLeft), b.right - Number.parseFloat(s.paddingRight)]
+  probe.remove()
+  return edges
+}
+
+/** where a title's words are, not its box: the box keeps its max width when the words wrap short */
+export function inkBox(el: Element): DOMRect {
+  const r = el.ownerDocument.createRange()
+  r.selectNodeContents(el)
+  return r.getBoundingClientRect()
+}
