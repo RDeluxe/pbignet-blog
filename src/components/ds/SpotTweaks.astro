@@ -387,7 +387,7 @@ const posts = import.meta.env.DEV
     // a framed image keeps its whole rectangle: there is nothing to pan
     { k: 'focalX', type: 'range', label: 'Focal X', min: 0, max: 100, step: 1, unit: '%', when: () => !FRAMED },
     { k: 'focalY', type: 'range', label: 'Focal Y', min: 0, max: 100, step: 1, unit: '%', when: () => !FRAMED },
-    { k: 'title', type: 'text', label: 'Title' },
+    { k: 'title', type: 'text', label: 'Title (Enter breaks the line)' },
     { k: 'titleScale', type: 'range', label: 'Title size', min: 0.3, max: 1.2, step: 0.01 },
     { k: 'titleX', type: 'range', label: 'Title X', min: 0, max: 70, step: 1, unit: '%' },
     { k: 'titleY', type: 'range', label: 'Title Y', min: 2, max: 62, step: 1, unit: '%' },
@@ -672,7 +672,7 @@ const posts = import.meta.env.DEV
           ]
         : []),
       '}}',
-      `title="${r.word}"`,
+      `title={${JSON.stringify(r.word)}}`,
       `titleX="${r.titleX}"`,
       `titleY="${r.titleY}"`,
       ...(r.titleYMobile ? [`titleYMobile="${r.titleYMobile}"`] : []),
@@ -967,8 +967,9 @@ const posts = import.meta.env.DEV
         row.appendChild(r)
       }
       else if (knob.type === 'text') {
-        const t = document.createElement('input')
-        t.type = 'text'
+        // a textarea: Enter breaks the title's line (the hero keeps the breaks, pre-line)
+        const t = document.createElement('textarea')
+        t.rows = 2
         t.className = 'tw-text'
         t.id = `k-${knob.k}`
         t.setAttribute('aria-label', knob.label)
@@ -2481,6 +2482,8 @@ const posts = import.meta.env.DEV
     font-size: var(--fs-data);
     letter-spacing: 0.04em;
     color: var(--ink);
+    resize: vertical;
+    display: block;
   }
   .tw-body :global(.tw-text:hover) {
     border-color: var(--ink);

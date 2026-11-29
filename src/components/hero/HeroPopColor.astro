@@ -585,6 +585,8 @@ document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
     line-height: var(--lh-cover);
     letter-spacing: var(--tr-cover);
     text-transform: uppercase;
+    /* a line break set in the recipe (a newline in `word`) is kept; a title without one is unchanged */
+    white-space: pre-line;
   }
   .ph-kicker {
     position: absolute;
