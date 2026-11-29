@@ -15,7 +15,7 @@ import Section from '../../components/primitives/Section.astro'
 import MonoLabel from '../../components/print/MonoLabel.astro'
 import BaseLayout from '../../layouts/BaseLayout.astro'
 
-const { video, photo, title } = gainesFlow
+const { video, photo, title, framesX } = gainesFlow
 const frames: CoverFrame[] = coverFrames
 const recipe: SpotRecipe = gainesFlow.recipe
 ---
@@ -31,7 +31,8 @@ const recipe: SpotRecipe = gainesFlow.recipe
     title={title}
     titleInk="dark"
     frames={frames}
-    method="La boucle Flow des gaines, vue par cinq cadres"
+    framesX={framesX}
+    method="La boucle Flow des gaines, vue par trois cadres"
     spot={recipe}
   />
 
@@ -46,6 +47,7 @@ const recipe: SpotRecipe = gainesFlow.recipe
     title={title}
     titleInk="dark"
     frames={frames}
+    framesX={framesX}
     method="L’image fixe, première image de la boucle"
     cue={false}
     spot={{ ...recipe, pop: false }}

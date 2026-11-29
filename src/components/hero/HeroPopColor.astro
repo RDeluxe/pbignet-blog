@@ -161,6 +161,8 @@ const vars = {
   phTitleYBase: titleY,
   phTitleYMobile: titleYMobile ?? titleY,
   ...(framed && { phRatio: ratio, phFramesX: framesX }),
+  // the image pushed to the right leaves the title the paper on its left, and no more
+  ...(framed && framesX >= 0.75 && { phTitleRoom: 'calc((100cqw - 2 * var(--gutter) - var(--ph-stage-w)) * var(--phFramesX) - var(--gutter))' }),
 }
 
 const engine = {
@@ -400,6 +402,40 @@ document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
   .post-hero[data-framed] .ph-vcap,
   .post-hero[data-framed] .ph-cue { color: var(--cover-ink-dark); }
   .post-hero[data-framed] .ph-sub .sm { color: var(--ink-3); }
+  .post-hero[data-framed] .ph-word { max-width: min(60%, var(--phTitleRoom, 60%)); }
+
+  /* Narrow, a framed cover stacks: the title, then the image's rectangle at the page's width
+     (at most most of a screen tall), then the lines under the title. The cover grows to fit. */
+  @media (max-width: 1100px) {
+    .post-hero[data-framed] {
+      --ph-stage-w: min(100cqw, calc(80svh * var(--phRatio)));
+
+      container-type: inline-size;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2xl);
+      height: auto;
+      min-height: 0;
+      padding: clamp(72px, 11svh, 112px) var(--gutter) var(--space-4xl);
+    }
+    .post-hero[data-framed] .ph-stage {
+      position: relative;
+      top: auto;
+      left: auto;
+      order: 1;
+      margin-left: calc((100cqw - var(--ph-stage-w)) * var(--phFramesX));
+      transform: none;
+    }
+    .post-hero[data-framed] .ph-kicker,
+    .post-hero[data-framed] .ph-word,
+    .post-hero[data-framed] .ph-sub {
+      position: static;
+    }
+    .post-hero[data-framed] .ph-word { max-width: 60cqw; }
+    .post-hero[data-framed] .ph-sub { order: 2; }
+    .post-hero[data-framed] .ph-vcap,
+    .post-hero[data-framed] .ph-cue { display: none; }
+  }
 
   /* le moteur lit cette image ; elle vit sous le canvas. The video lives under both: the
      engine samples it, it is never seen as is (kept in the layout, where mobile browsers
