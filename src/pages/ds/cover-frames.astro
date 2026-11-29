@@ -11,7 +11,7 @@ import Section from '../../components/primitives/Section.astro'
 import MonoLabel from '../../components/print/MonoLabel.astro'
 import BaseLayout from '../../layouts/BaseLayout.astro'
 
-const { video, photo, title, recipe } = gainesFlow
+const { video, photo, title, framesX, recipe } = gainesFlow
 ---
 
 <BaseLayout title="Cadres de cover, exhale DS" noindex>
@@ -33,6 +33,7 @@ const { video, photo, title, recipe } = gainesFlow
     title={title}
     titleInk="dark"
     frames={coverFrames}
+    framesX={framesX}
     cue={false}
     spot={recipe}
   />
