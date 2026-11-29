@@ -62,6 +62,13 @@ delete (layout as { widths?: unknown }).widths
 delete (layout as { titleYMobile?: string }).titleYMobile
 const { fps: _fps, speed: _speed, ...still } = spot as typeof spot & { fps?: number, speed?: number }
 const typeFrames = type.framed ? (frames ?? [{ x: 0, y: 0, w: 100, h: 100 }]) : undefined
+// a post set full bleed, seen framed: its title ink was set over the image, but framed the
+// title sits on the paper, so it starts dark at every width until set for this type
+if (typeFrames && !frames) {
+  layout.titleInk = 'dark'
+  for (const own of Object.values(widths))
+    delete own.titleInk
+}
 const mounted: Cover = type.video
   ? { ...layout, kind: 'video-dither', video: video!, spot, frames: typeFrames, framesX, focal: type.framed ? undefined : focal }
   : { ...layout, kind: 'pop-color', spot: type.framed ? { ...still, pop: false } : still, frames: typeFrames, framesX, focal: type.framed ? undefined : focal }

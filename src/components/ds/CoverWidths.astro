@@ -54,7 +54,7 @@ const root = document.querySelector<HTMLElement>('.cw')
 if (root && viewWidth()) {
   // a width's view is a page of its own: it shows its cover, not the strip
   root.hidden = true
-  // nor the dev toolbar, which would sit over the cover's lines under the title
+  // nor the masthead nor the dev toolbar: the view is the cover, from its top
   document.documentElement.toggleAttribute('data-cw-view', true)
 }
 else if (root) {
@@ -145,7 +145,9 @@ else if (root) {
     font-family: var(--sans);
     color: var(--ink);
   }
+  /* a width's view shows the cover from its top: no masthead over it, no dev toolbar */
   .cw[hidden],
+  :global(html[data-cw-view] .mast),
   :global(html[data-cw-view] astro-dev-toolbar) {
     display: none !important;
   }
