@@ -183,6 +183,7 @@ export function withCover(text, { src, alt, recipe }) {
     titleY: recipe.titleY,
     titleYMobile: recipe.titleYMobile,
     titleInk: recipe.titleInk,
+    titleScale: recipe.titleScale,
     height: unread(old.height, recipe.height, /^[\d.]+vh$/, '100vh'),
     focal: recipe.focal,
     spot: {

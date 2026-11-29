@@ -73,6 +73,8 @@ const coverLayout = z.object({
   titleY: z.string().optional(),
   titleYMobile: z.string().optional(),
   titleInk: z.enum(['light', 'dark']).optional(),
+  /** the title's size, as a share of the cover type: 1 by default */
+  titleScale: z.number().positive().optional(),
   height: z.string().optional(),
   focal: z.object({ x: z.number(), y: z.number() }).partial().optional(),
   /**

@@ -26,7 +26,7 @@ import type { CoverFrame } from '../../lib/frame-looks'
  * l'œil** — la méthode est dans PIPELINE §4.6b.
  */
 import type { SpotColor, SpotGround, SpotMask } from '../../lib/spot-hero'
-import { frameMasks } from '../../lib/frame-looks'
+import { frameMasks, ROOM_FROM, TITLE_ROOM } from '../../lib/frame-looks'
 import { imageRatio } from '../../lib/image-ratio'
 
 export type { CoverFrame, FrameLook } from '../../lib/frame-looks'
@@ -99,6 +99,8 @@ interface Props {
   titleYMobile?: string
   /** `light` = crème sur fond sombre (défaut) · `dark` = encre sur fond clair */
   titleInk?: 'light' | 'dark'
+  /** the title's size, as a share of the cover type (`--fs-cover`): 1 by default */
+  titleScale?: number
 
   /** hauteur de la scène */
   height?: string
@@ -129,6 +131,7 @@ const {
   titleY = '11%',
   titleYMobile,
   titleInk = 'light',
+  titleScale,
   height = 'min(92vh, 880px)',
   focal = {},
   spot = {},
@@ -156,9 +159,10 @@ const vars = {
   phTitleX: titleX ?? 'var(--gutter)',
   phTitleYBase: titleY,
   phTitleYMobile: titleYMobile ?? titleY,
+  ...(titleScale != null && { phTitleScale: titleScale }),
   ...(framed && { phRatio: ratio, phFramesX: framesX }),
   // the image pushed to the right leaves the title the paper on its left, and no more
-  ...(framed && framesX >= 0.75 && { phTitleRoom: 'calc((100cqw - 2 * var(--gutter) - var(--ph-stage-w)) * var(--phFramesX) - var(--gutter))' }),
+  ...(framed && framesX >= ROOM_FROM && { phTitleRoom: TITLE_ROOM }),
 }
 
 // a frame that carries a look is a zone of the engine, after the recipe's own zones
@@ -180,6 +184,8 @@ const engine = {
   data-screen-label="Cover"
   data-recipe={JSON.stringify(engine)}
   data-own-masks={framed ? ownMasks.length : undefined}
+  data-frames={framed ? JSON.stringify({ frames, framesX }) : undefined}
+  data-title-free={framed && titleYMobile ? '' : undefined}
 >
   {framed
     ? (
@@ -252,20 +258,20 @@ const engine = {
 
 <script>
 import type { CoverFrame } from '../../lib/frame-looks'
-import type { SpotHeroHandle, SpotMask } from '../../lib/spot-hero'
-import { frameMasks } from '../../lib/frame-looks'
+import { frameMasks, ROOM_FROM, TITLE_ROOM } from '../../lib/frame-looks'
 import { mount } from '../../lib/spot-hero'
 import { Topo } from '../../scripts/texture'
 
 const SVG = 'http://www.w3.org/2000/svg'
 
+/** a framed cover's windows, and where its image's rectangle sits across it */
+interface FramesLayout { frames: CoverFrame[], framesX: number }
+
 /**
- * Redraws a framed cover's windows (the editor of `/ds/cover-frames` calls it through
- * `hero.setFrames`): the clip path's rects, the frames drawn over them, and the engine's
- * zones for their looks, after the recipe's own. The spans take the stage's scoping
- * attribute, or the component's styles would miss them.
+ * the clip path's rects, and the frames drawn over them; the spans take the stage's scoping
+ * attribute, or the component's styles would miss them
  */
-function setFrames(stage: HTMLElement, handle: SpotHeroHandle, own: SpotMask[], frames: CoverFrame[]): void {
+function drawFrames(stage: HTMLElement, frames: CoverFrame[]): void {
   const clip = stage.querySelector('clipPath')
   if (!clip)
     return
@@ -287,7 +293,49 @@ function setFrames(stage: HTMLElement, handle: SpotHeroHandle, own: SpotMask[], 
     span.style.cssText = `left: ${f.x}%; top: ${f.y}%; width: ${f.w}%; height: ${f.h}%`
     stage.append(span)
   }
-  handle.update({ masks: [...own, ...frameMasks(frames)] })
+}
+
+/**
+ * The design tools' hold on a framed cover (`/ds/cover-frames`), exposed on its element:
+ * its frames (`setFrames`), its image's place (`setFramesX`, the title's room follows), and
+ * the recipe's own zones (`setOwnMasks`), which the engine sees before the frames' looks.
+ * Each change of the layout is told by a `cover:frames` event. Nothing here runs unless a
+ * tool calls it.
+ */
+/** define:vars writes the vars on each of the component's elements: a change goes to all */
+function setVar(hero: HTMLElement, name: string, value: string | null): void {
+  for (const el of [hero, ...hero.querySelectorAll<HTMLElement>('[style*="--ph"]')]) {
+    if (value == null)
+      el.style.removeProperty(name)
+    else
+      el.style.setProperty(name, value)
+  }
+}
+
+function holdFrames(hero: HTMLElement, stage: HTMLElement, handle: SpotHeroHandle, ownAtMount: SpotMask[]): void {
+  const layout = JSON.parse(hero.dataset.frames ?? '{}') as FramesLayout
+  let own = ownAtMount
+  const zones = () => handle.update({ masks: [...own, ...frameMasks(layout.frames)] })
+  const told = () => hero.dispatchEvent(new CustomEvent('cover:frames', { bubbles: true, detail: structuredClone(layout) }))
+  Object.assign(hero, {
+    coverFrames: () => structuredClone(layout),
+    setFrames(frames: CoverFrame[]) {
+      layout.frames = structuredClone(frames)
+      drawFrames(stage, frames)
+      zones()
+      told()
+    },
+    setFramesX(x: number) {
+      layout.framesX = x
+      setVar(hero, '--phFramesX', String(x))
+      setVar(hero, '--phTitleRoom', x >= ROOM_FROM ? TITLE_ROOM : null)
+      told()
+    },
+    setOwnMasks(masks: SpotMask[]) {
+      own = masks
+      zones()
+    },
+  })
 }
 
 // une page peut porter plusieurs covers (page de preview) : on monte chacune.
@@ -296,10 +344,8 @@ document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
   // a framed cover screens its image's own rectangle, not the whole cover
   const stage = hero.querySelector<HTMLElement>('.ph-stage')
   const handle = mount(stage?.querySelector<HTMLElement>('.ph-media') ?? hero, recipe)
-  if (stage) {
-    const own = (recipe.masks ?? []).slice(0, Number(hero.dataset.ownMasks ?? 0)) as SpotMask[]
-    ;(hero as HTMLElement & { setFrames?: (f: CoverFrame[]) => void }).setFrames = f => setFrames(stage, handle, own, f)
-  }
+  if (stage)
+    holdFrames(hero, stage, handle, (recipe.masks ?? []).slice(0, Number(hero.dataset.ownMasks ?? 0)))
 
   // le handle est exposé sur l'élément pour l'outillage de design (SpotTweaks, /ds) —
   // mécanisme invisible au rendu, aucun style ne bouge
@@ -411,7 +457,7 @@ document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
      size it would run to six lines in a third of the cover */
   .post-hero[data-framed] .ph-word {
     max-width: min(60%, var(--phTitleRoom, 60%));
-    font-size: min(var(--fs-cover), calc(var(--phTitleRoom, 1000px) * 0.205));
+    font-size: min(calc(var(--fs-cover) * var(--phTitleScale, 1)), calc(var(--phTitleRoom, 1000px) * 0.205));
   }
 
   /* Narrow, a framed cover stacks: the title across the column, then the image's rectangle
@@ -443,7 +489,19 @@ document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
     }
     .post-hero[data-framed] .ph-word {
       max-width: none;
-      font-size: var(--fs-cover);
+      font-size: calc(var(--fs-cover) * var(--phTitleScale, 1));
+    }
+    /* placed by hand (a mobile Y in the recipe), the title leaves the column: it sits at its
+       X and its mobile Y, over the image if so set */
+    .post-hero[data-framed][data-title-free] {
+      --ph-title-y: var(--phTitleYMobile);
+    }
+    .post-hero[data-framed][data-title-free] .ph-kicker,
+    .post-hero[data-framed][data-title-free] .ph-word {
+      position: absolute;
+    }
+    .post-hero[data-framed][data-title-free] .ph-word {
+      max-width: calc(100% - var(--phTitleX) - var(--gutter));
     }
     /* the image's last frame ends short of its rectangle: the caption comes up under it */
     .post-hero[data-framed] .ph-sub {
@@ -523,7 +581,7 @@ document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
     margin: 0;
     font-family: var(--display);
     font-weight: var(--w-regular);
-    font-size: var(--fs-cover);
+    font-size: calc(var(--fs-cover) * var(--phTitleScale, 1));
     line-height: var(--lh-cover);
     letter-spacing: var(--tr-cover);
     text-transform: uppercase;
