@@ -99,11 +99,11 @@ const tones = [
         </div>
         <label class="fe-row">
           <span class="fe-lbl">Cellule <output data-out="cell">{cell}</output></span>
-          <input type="range" data-knob="cell" min={cell} max={cell * 6} step={cell} value={cell} />
+          <input class="tw-range" type="range" data-knob="cell" min={cell} max={cell * 6} step={cell} value={cell} />
         </label>
         <label class="fe-row">
           <span class="fe-lbl">Contraste <output data-out="contrast">{contrast}</output></span>
-          <input type="range" data-knob="contrast" min="0.5" max="3" step="0.05" value={contrast} />
+          <input class="tw-range" type="range" data-knob="contrast" min="0.5" max="3" step="0.05" value={contrast} />
         </label>
       </div>
     </div>
@@ -111,7 +111,7 @@ const tones = [
     <div class="fe-sec">Place de l’image dans la cover</div>
     <label class="fe-row">
       <span class="fe-lbl">Gauche … droite <output data-out="framesX">{framesX}</output></span>
-      <input type="range" data-knob="framesX" min="0" max="1" step="0.01" value={framesX} />
+      <input class="tw-range" type="range" data-knob="framesX" min="0" max="1" step="0.01" value={framesX} />
     </label>
 
   </aside>
@@ -136,6 +136,8 @@ if (root) {
   const board = root.querySelector<HTMLElement>('.fe-board')!
   const layer = root.querySelector<HTMLElement>('.fe-rects')!
   const holes = root.querySelector<SVGGElement>('.fe-holes')!
+  // the frames' settings: in the cover tool's panel when it has a place for them (#tw-frames)
+  const side = root.querySelector<HTMLElement>('.fe-side')!
   const list = root.querySelector<HTMLOListElement>('.fe-list')!
   const xKnob = root.querySelector<HTMLInputElement>('[data-knob="framesX"]')!
   // the editor's video never makes a sound, whatever its file carries
@@ -188,23 +190,23 @@ if (root) {
     const f = state.frames[selected]
     lookBox.hidden = !f
     lookEmpty.hidden = Boolean(f)
-    root!.querySelector('[data-out="sel"]')!.textContent = f ? String(selected + 1) : ''
+    side.querySelector('[data-out="sel"]')!.textContent = f ? String(selected + 1) : ''
     if (!f)
       return
     const mode = modeOf(f)
-    root!.querySelectorAll<HTMLElement>('[data-mode]').forEach(b => b.classList.toggle('is-on', b.dataset.mode === mode))
+    side.querySelectorAll<HTMLElement>('[data-mode]').forEach(b => b.classList.toggle('is-on', b.dataset.mode === mode))
     screenBox.hidden = mode !== 'screen'
     const sc = screenOf(f)
     const tone = sc.ink?.join(',') ?? ''
-    const known = [...root!.querySelectorAll<HTMLElement>('[data-tone]')].some(b => b.dataset.tone === tone)
-    root!.querySelectorAll<HTMLElement>('[data-tone]').forEach(b => b.classList.toggle('is-on', b.dataset.tone === tone))
+    const known = [...side.querySelectorAll<HTMLElement>('[data-tone]')].some(b => b.dataset.tone === tone)
+    side.querySelectorAll<HTMLElement>('[data-tone]').forEach(b => b.classList.toggle('is-on', b.dataset.tone === tone))
     // the picker shows a tone only when it is the frame's own, not one of the swatches
     inkKnob.classList.toggle('is-on', !known)
     inkKnob.value = !known && sc.ink ? hex(sc.ink) : '#ffffff'
     cellKnob.value = String(sc.cell ?? baseCell)
     contrastKnob.value = String(sc.contrast ?? baseContrast)
-    root!.querySelector('[data-out="cell"]')!.textContent = cellKnob.value
-    root!.querySelector('[data-out="contrast"]')!.textContent = contrastKnob.value
+    side.querySelector('[data-out="cell"]')!.textContent = cellKnob.value
+    side.querySelector('[data-out="contrast"]')!.textContent = contrastKnob.value
   }
 
   /* everything follows the state: the board, the list and the covers */
@@ -247,7 +249,7 @@ if (root) {
     }))
     syncLook()
     xKnob.value = String(state.framesX)
-    root!.querySelector('[data-out="framesX"]')!.textContent = String(state.framesX)
+    side.querySelector('[data-out="framesX"]')!.textContent = String(state.framesX)
     document.querySelectorAll<FramedHero>('.post-hero[data-framed]').forEach((hero) => {
       hero.setFrames?.(state.frames)
       hero.setFramesX?.(state.framesX)
@@ -360,7 +362,7 @@ if (root) {
     render()
   }
 
-  root.addEventListener('click', (e) => {
+  side.addEventListener('click', (e) => {
     const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act
     if (act === 'delete') {
       remove()
@@ -379,7 +381,7 @@ if (root) {
   })
 
   /* the look of the selected frame */
-  root.addEventListener('click', (e) => {
+  side.addEventListener('click', (e) => {
     const f = state.frames[selected]
     const t = e.target as HTMLElement
     const mode = t.closest<HTMLElement>('[data-mode]')?.dataset.mode as Mode | undefined
@@ -442,6 +444,14 @@ if (root) {
     render()
   })
 
+  // the cover tool's panel takes the settings; the board alone stays on the page
+  const dock = document.getElementById('tw-frames')
+  if (dock) {
+    dock.append(side)
+    root.toggleAttribute('data-docked', true)
+    side.toggleAttribute('data-docked', true)
+  }
+
   render(false)
   // the cover tool's phone view is another window: it follows the frames drawn in this one
   window.addEventListener('storage', (e) => {
@@ -470,6 +480,33 @@ if (root) {
     padding: 24px var(--gutter);
     font-family: var(--sans);
     color: var(--ink);
+  }
+  .fe[data-docked] { grid-template-columns: auto; }
+  /* docked in the panel, the panel is its frame */
+  .fe-side[data-docked] {
+    padding: 0;
+    border: 0;
+    background: none;
+    margin-bottom: 24px;
+  }
+  /* there, its type and its help take the panel's measure (SpotTweaks .tw-row .lbl, .tw-seg) */
+  .fe-side[data-docked] .fe-btn,
+  .fe-side[data-docked] .fe-lbl {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    color: var(--ink-3);
+  }
+  .fe-side[data-docked] .fe-btn { padding: 7px 8px; }
+  .fe-side[data-docked] .fe-btn:hover,
+  .fe-side[data-docked] .fe-btn.is-on { color: var(--ink); }
+  .fe-side[data-docked] .fe-lbl output {
+    font-size: var(--fs-data);
+    letter-spacing: 0.04em;
+    color: var(--ink);
+  }
+  .fe-side[data-docked] .fe-help {
+    font-size: 12px;
+    color: var(--ink-3);
   }
   .fe-board {
     position: relative;

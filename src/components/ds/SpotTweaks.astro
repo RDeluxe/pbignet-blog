@@ -85,6 +85,9 @@ const posts = import.meta.env.DEV
     <button class="tw-x" id="tw-close" type="button" aria-label="Hide panel" title="Hide (T)">×</button>
   </header>
   <div class="tw-body">
+    {/* the cover tool's choice of hero type, then the frames' settings (FrameEditor docks them here) */}
+    <slot name="type" />
+    {cover && <div id="tw-frames"></div>}
     <div id="tw-knobs"></div>
     <div class="tw-status" id="tw-imgstatus" role="status"></div>
   </div>
@@ -347,21 +350,26 @@ const posts = import.meta.env.DEV
     // the cover tool keeps its page's image: its frames and its video are cut in it
     ...(TOOL ? [] : [{ sec: 'Source' }, { k: 'image', type: 'image', label: 'Photo' }] as Knob[]),
 
-    { sec: 'Selective colour' },
-    { k: 'mode', type: 'seg', label: 'Mode', options: [['pop', 'Pop'], ['invert', 'Invert'], ['none', 'None']] },
-    { k: 'keep', type: 'seg', label: 'Kept zone', options: [['dither', 'Dithered'], ['sharp', 'Sharp']] },
-    { k: 'keepColor', type: 'swatch', label: 'Keep colour', options: HUES },
-    { k: 'hueMode', type: 'toggle', label: 'Hue mode (angle)' },
-    { k: 'threshold', type: 'range', label: 'Threshold', min: -40, max: 130, step: 1, when: s => !s.hueMode },
-    { k: 'softness', type: 'range', label: 'Edge softness', min: 10, max: 160, step: 1, when: s => !s.hueMode },
-    { k: 'hueTol', type: 'range', label: 'Hue tolerance', min: 0, max: 90, step: 1, unit: '°', when: s => s.hueMode },
-    { k: 'hueSoft', type: 'range', label: 'Hue soft edge', min: 0, max: 60, step: 1, unit: '°', when: s => s.hueMode },
-    { k: 'satMin', type: 'range', label: 'Min saturation', min: 0, max: 200, step: 1, when: s => s.hueMode },
-    { k: 'satSoft', type: 'range', label: 'Saturation soft edge', min: 0, max: 100, step: 1, when: s => s.hueMode },
-    { k: 'pop', type: 'range', label: 'Colour pop', min: 0, max: 1, step: 0.05 },
+    // a framed cover keeps no colour of its own: its frames carry their look (#tw-frames)
+    ...(FRAMED
+      ? []
+      : [
+          { sec: 'Selective colour' },
+          { k: 'mode', type: 'seg', label: 'Mode', options: [['pop', 'Pop'], ['invert', 'Invert'], ['none', 'None']] },
+          { k: 'keep', type: 'seg', label: 'Kept zone', options: [['dither', 'Dithered'], ['sharp', 'Sharp']] },
+          { k: 'keepColor', type: 'swatch', label: 'Keep colour', options: HUES },
+          { k: 'hueMode', type: 'toggle', label: 'Hue mode (angle)' },
+          { k: 'threshold', type: 'range', label: 'Threshold', min: -40, max: 130, step: 1, when: s => !s.hueMode },
+          { k: 'softness', type: 'range', label: 'Edge softness', min: 10, max: 160, step: 1, when: s => !s.hueMode },
+          { k: 'hueTol', type: 'range', label: 'Hue tolerance', min: 0, max: 90, step: 1, unit: '°', when: s => s.hueMode },
+          { k: 'hueSoft', type: 'range', label: 'Hue soft edge', min: 0, max: 60, step: 1, unit: '°', when: s => s.hueMode },
+          { k: 'satMin', type: 'range', label: 'Min saturation', min: 0, max: 200, step: 1, when: s => s.hueMode },
+          { k: 'satSoft', type: 'range', label: 'Saturation soft edge', min: 0, max: 100, step: 1, when: s => s.hueMode },
+          { k: 'pop', type: 'range', label: 'Colour pop', min: 0, max: 1, step: 0.05 },
 
-    { sec: 'Zones' },
-    { type: 'zones', label: 'Draw on the cover' },
+          { sec: 'Zones' },
+          { type: 'zones', label: 'Draw on the cover' },
+        ] as Knob[]),
 
     { sec: 'Dithered ground' },
     { k: 'ground', type: 'duo', label: 'Tone', options: GROUNDS },
@@ -399,6 +407,9 @@ const posts = import.meta.env.DEV
       const parsed: Partial<TweakState> = raw ? JSON.parse(raw) : {}
       // a state saved before the mobile knob places the mobile title like the desktop one
       const s: TweakState = { ...DEFAULTS, ...parsed, titleYMobile: parsed.titleYMobile ?? parsed.titleY ?? DEFAULTS.titleYMobile }
+      // a framed cover keeps no colour, whatever an older state of the panel says
+      if (FRAMED)
+        s.mode = 'none'
       // never share the masks object with DEFAULTS: editMasks() mutates it in place
       s.masks = structuredClone(s.masks)
       if (raw && REDUCED)
@@ -483,6 +494,9 @@ const posts = import.meta.env.DEV
 
   /** the zones the engine and the recipe see: active ones, without the editor flag */
   function liveMasks(s: TweakState): SpotMask[] {
+    // a framed cover has no zones of the panel: its frames carry their look
+    if (FRAMED)
+      return []
     return currentMasks(s).filter(m => !m.off).map(({ off: _off, ...m }) => m)
   }
 
@@ -594,10 +608,22 @@ const posts = import.meta.env.DEV
   }
 
   function recipeOf(s: TweakState): RecipeOut {
-    const masks = liveMasks(s)
+    // a framed cover has no colour of its own and no zones: its frames carry their look
+    const masks = FRAMED ? [] : liveMasks(s)
+    const colour = FRAMED
+      ? { pop: false }
+      : {
+          ...(s.hueMode
+            ? { hueMode: true, hueTol: +num(s.hueTol), hueSoft: +num(s.hueSoft), satMin: +num(s.satMin), satSoft: +num(s.satSoft) }
+            : { hueLo: +num(s.threshold), hueSpan: +num(s.softness) }),
+          satBoost: +num(s.pop),
+          ...(s.mode === 'invert' ? { invert: true } : {}),
+          ...(s.mode === 'none' ? { pop: false } : {}),
+          ...(s.keep === 'sharp' ? { keepSharp: true } : {}),
+        }
     return {
       spot: {
-        keepColor: s.keepColor,
+        ...(FRAMED ? {} : { keepColor: s.keepColor }),
         ink: hexToRgb(s.ground[0]),
         paper: hexToRgb(s.ground[1]),
         cell: +num(s.cell),
@@ -605,13 +631,7 @@ const posts = import.meta.env.DEV
         brightness: +num(s.brightness),
         // under reduced motion the editor shows no boil: a 0 there is not a choice, the file keeps its own
         ...(REDUCED && !s.shimmer ? {} : { boil: +num(s.shimmer) }),
-        ...(s.hueMode
-          ? { hueMode: true, hueTol: +num(s.hueTol), hueSoft: +num(s.hueSoft), satMin: +num(s.satMin), satSoft: +num(s.satSoft) }
-          : { hueLo: +num(s.threshold), hueSpan: +num(s.softness) }),
-        satBoost: +num(s.pop),
-        ...(s.mode === 'invert' ? { invert: true } : {}),
-        ...(s.mode === 'none' ? { pop: false } : {}),
-        ...(s.keep === 'sharp' ? { keepSharp: true } : {}),
+        ...colour,
         ...(s.groundKind !== 'flat' ? { ground: s.groundKind } : {}),
         ...(s.groundKind === 'photo'
           ? { groundMix: +num(s.groundMix), groundSat: +num(s.groundSat), groundLift: +num(s.groundLift) }
@@ -756,7 +776,7 @@ const posts = import.meta.env.DEV
           val.textContent = fmt(knob, v as number)
       }
       else if (knob.type === 'text') {
-        const input = host as HTMLInputElement
+        const input = host as HTMLTextAreaElement
         if (input.value !== v)
           input.value = String(v)
       }

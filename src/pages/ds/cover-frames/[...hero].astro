@@ -55,11 +55,9 @@ const cover = {
   <Section as="header" rhythm="none">
     <MonoLabel>DS · Cover · Outil</MonoLabel>
     <MonoLabel tone="quiet">
-      La cover suit en direct. Touche T : la trame et le titre ; « Copier » donne le bloc cover de l’article.
+      Touche T : le panneau. On y choisit le type de hero, puis ses cadres, sa trame et son titre ; la cover suit en direct, « Copy recipe » donne le bloc cover de l’article.
     </MonoLabel>
   </Section>
-
-  <HeroTypeSwitch types={links} current={current} />
 
   {framed && <FrameEditor photo={photo.src} video={isVideo ? video : undefined} frames={coverFrames} cell={recipe.cell} contrast={recipe.contrast} />}
 
@@ -88,5 +86,7 @@ const cover = {
         />
       )}
 
-  <SpotTweaks cover={cover} />
+  <SpotTweaks cover={cover}>
+    <HeroTypeSwitch slot="type" types={links} current={current} />
+  </SpotTweaks>
 </BaseLayout>
