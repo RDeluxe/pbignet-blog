@@ -238,6 +238,8 @@ export function withCover(text, { src, alt, recipe }) {
     titleScale: recipe.titleScale,
     height: unread(old.height, recipe.height, /^[\d.]+vh$/, '100vh'),
     focal: recipe.focal,
+    // what this editor does not know of: a video, frames, the settings of each width
+    ...Object.fromEntries(['video', 'frames', 'framesX', 'framesY', 'widths'].filter(k => old[k] != null).map(k => [k, old[k]])),
     spot: {
       ...Object.fromEntries(Object.entries(old.spot ?? {}).filter(([k]) => !MODELLED.includes(k))),
       // no boil sent (an editor under reduced motion shows it at 0): the file's stays
@@ -259,8 +261,9 @@ const KINDS = ['pop-color', 'video-dither']
  * `method`, `vcap`, and the alt, which may be a translation's) are kept from the file.
  * @param {string} text the whole file
  * @param {string} sent the block
+ * @param {boolean} [other] the post's translation: it keeps its own words, as its alt
  */
-export function withBlock(text, sent) {
+export function withBlock(text, sent, other = false) {
   const fm = text.match(/^---\n([\s\S]*?)\n---/)
   if (!fm)
     throw new Error('no frontmatter')
@@ -299,6 +302,19 @@ export function withBlock(text, sent) {
     cover.height = unread(old.height, cover.height, /^[\d.]+vh$/, '100vh')
   if (cover.spot && cover.spot.boil == null && old.spot?.boil != null)
     cover.spot.boil = old.spot.boil
+  // a translation's title is its own, at each width: a width without one takes the one above
+  if (other) {
+    if (old.word != null)
+      cover.word = old.word
+    for (const [w, own] of Object.entries(cover.widths ?? {})) {
+      if (!own || typeof own !== 'object')
+        continue
+      if (old.widths?.[w]?.word != null)
+        own.word = old.widths[w].word
+      else
+        delete own.word
+    }
+  }
   return replaceCover(text, fm, safeBlock(cover))
 }
 
@@ -354,10 +370,10 @@ export function withMedia(text, { src, video }) {
   const cover = video != null
     ? { kind: 'video-dither', video, src, ...rest }
     : { kind: 'pop-color', src, ...rest }
-  // a still has no rate
+  // a still has no rate; and a video cover's own default, nothing pops, is written down
   if (video == null && cover.spot && typeof cover.spot === 'object') {
     const { fps: _fps, speed: _speed, ...spot } = cover.spot
-    cover.spot = spot
+    cover.spot = old.kind === 'video-dither' && spot.pop == null ? { ...spot, pop: false } : spot
   }
   return replaceCover(text, fm, safeBlock(cover))
 }
@@ -398,10 +414,10 @@ async function body(req) {
  * @returns {string[]} the files written, relative to the repo
  */
 export function saveCover({ slug, translation, src, alt, recipe, block, media }) {
-  /** @type {(text: string) => string} */
+  /** @type {(text: string, other: boolean) => string} */
   let rewrite
   if (typeof block === 'string') {
-    rewrite = text => withBlock(text, block)
+    rewrite = (text, other) => withBlock(text, block, other)
   }
   else if (media && typeof media === 'object') {
     rewrite = text => withMedia(text, media)
@@ -424,7 +440,7 @@ export function saveCover({ slug, translation, src, alt, recipe, block, media })
       files.push(otherFile)
   }
   // every file is rendered before any is written: a refusal leaves both untouched
-  const next = files.map(f => rewrite(readFileSync(f, 'utf8')))
+  const next = files.map((f, i) => rewrite(readFileSync(f, 'utf8'), i > 0))
   files.forEach((f, i) => writeFileSync(f, next[i]))
   return files.map(f => `src/content/writing/${f.pathname.split('/').pop()}`)
 }

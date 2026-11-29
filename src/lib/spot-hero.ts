@@ -366,7 +366,8 @@ export function mount(container: HTMLElement, opts: Partial<SpotHeroOptions> = {
     lw = Math.max(1, Math.floor(cw / P.cell))
     lh = Math.max(1, Math.floor(ch / P.cell))
 
-    sampler ??= document.createElement('canvas').getContext('2d')
+    // read back at every frame of a video: kept on the CPU
+    sampler ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true })
     if (!sampler) {
       src = null
       return
@@ -710,6 +711,9 @@ export function mount(container: HTMLElement, opts: Partial<SpotHeroOptions> = {
   // a video that fails leaves the still in place
   const onVideoError = (): void => {
     fromVideo = false
+    // without boil, the still needs no loop
+    if (!animated())
+      stop()
     draw()
   }
 

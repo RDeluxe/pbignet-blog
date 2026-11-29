@@ -195,6 +195,8 @@ const widthsOn = Boolean(widths && Object.values(widths).some(Boolean))
 interface WidthLook { word: string, frames: CoverFrame[] }
 let widthVars: Record<string, string | number> = {}
 let widthRecipes: Record<string, unknown> | undefined
+// how many of each width's zones are its own, before its frames' looks
+let widthOwn: Record<string, number> | undefined
 let wordGroups: { word: string, fw: string }[] = []
 let frameGroups: { frames: CoverFrame[], fw: string, id: string }[] = []
 let freeAt: string | undefined
@@ -202,6 +204,7 @@ if (widthsOn) {
   const L = resolveWidths({ word: title, titleX, titleY, titleYMobile, titleInk, titleScale, height, focal, spot, frames, framesX, framesY, widths })
   const looks = {} as Record<Width, WidthLook>
   widthRecipes = {}
+  widthOwn = {}
   for (const w of WIDTHS) {
     const l = L[w]
     const wSpot = (l.spot ?? {}) as SpotRecipe
@@ -223,6 +226,7 @@ if (widthsOn) {
       ...(framed && wFramesX >= ROOM_FROM && { [`phTitleRoom-${w}`]: TITLE_ROOM }),
     }
     const wOwn = wSpot.masks ?? []
+    widthOwn[w] = wOwn.length
     widthRecipes[w] = {
       ...wSpot,
       ...(framed && { masks: [...wOwn, ...frameMasks(wFrames)] }),
@@ -258,7 +262,7 @@ const styleVars = widthsOn ? { ...widthVars, ...(framed && { phRatio: ratio }) }
   data-framed={framed ? '' : undefined}
   data-screen-label="Cover"
   data-recipe={JSON.stringify(engine)}
-  data-own-masks={framed ? ownMasks.length : undefined}
+  data-own-masks={framed ? JSON.stringify(widthOwn ?? ownMasks.length) : undefined}
   data-frames={framed ? JSON.stringify({ frames, framesX, framesY }) : undefined}
   data-title-free={framed && titleYMobile && !widthsOn ? '' : undefined}
   data-widths={widthsOn ? '' : undefined}
@@ -371,7 +375,10 @@ interface FramesLayout { frames: CoverFrame[], framesX: number, framesY: number 
  * attribute, or the component's styles would miss them
  */
 function drawFrames(stage: HTMLElement, frames: CoverFrame[]): void {
-  const clip = stage.querySelector('clipPath')
+  // set width by width, the image clips through its width's own clip path (--phClip)
+  const media = stage.querySelector<HTMLElement>('.ph-media')
+  const used = media && getComputedStyle(media).clipPath.match(/url\("?#([^")]+)"?\)/)?.[1]
+  const clip = (used && stage.querySelector(`clipPath[id="${used}"]`)) || stage.querySelector('clipPath')
   if (!clip)
     return
   clip.replaceChildren(...frames.map((f) => {
@@ -447,27 +454,30 @@ function holdFrames(hero: HTMLElement, stage: HTMLElement, handle: SpotHeroHandl
  * A cover set width by width: the recipe of the width it is seen at, the narrowest that
  * matches, and the engine takes the next one when the window crosses a width's edge.
  */
-function byWidth(hero: HTMLElement, onChange: (recipe: Record<string, unknown>) => void): Record<string, unknown> | null {
+function byWidth(hero: HTMLElement, onChange: (recipe: Record<string, unknown>) => void): { w: string, recipe: Record<string, unknown> } | null {
   if (!hero.dataset.recipes)
     return null
   const recipes = JSON.parse(hero.dataset.recipes) as Record<string, Record<string, unknown>>
   const queries = Object.entries(MEDIA).map(([w, q]) => [w, matchMedia(q)] as const)
-  const pick = () => recipes[queries.filter(([, m]) => m.matches).at(-1)?.[0] ?? '1440']
+  const at = () => queries.filter(([, m]) => m.matches).at(-1)?.[0] ?? '1440'
   for (const [, m] of queries)
-    m.addEventListener('change', () => onChange(pick()))
-  return pick()
+    m.addEventListener('change', () => onChange(recipes[at()]))
+  return { w: at(), recipe: recipes[at()] }
 }
 
 document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
   let handle: SpotHeroHandle | undefined
   // a width's recipe is whole: what it leaves out goes back to the engine's defaults
-  const recipe = byWidth(hero, r => handle?.update({ ...SPOT_DEFAULTS, masks: null, ...r }))
-    ?? JSON.parse(hero.dataset.recipe ?? '{}')
+  const seen = byWidth(hero, r => handle?.update({ ...SPOT_DEFAULTS, masks: null, ...r }))
+  const recipe = seen?.recipe ?? JSON.parse(hero.dataset.recipe ?? '{}')
+  // the zones that are the recipe's own, at the width it is seen at
+  const owns = JSON.parse(hero.dataset.ownMasks ?? '0') as number | Record<string, number>
+  const ownCount = typeof owns === 'number' ? owns : owns[seen?.w ?? '1440'] ?? 0
   // a framed cover screens its image's own rectangle, not the whole cover
   const stage = hero.querySelector<HTMLElement>('.ph-stage')
   handle = mount(stage?.querySelector<HTMLElement>('.ph-media') ?? hero, recipe)
   if (stage)
-    holdFrames(hero, stage, handle, (recipe.masks ?? []).slice(0, Number(hero.dataset.ownMasks ?? 0)))
+    holdFrames(hero, stage, handle, (recipe.masks ?? []).slice(0, ownCount))
 
   // le handle est exposé sur l'élément pour l'outillage de design (SpotTweaks, /ds) —
   // mécanisme invisible au rendu, aucun style ne bouge
