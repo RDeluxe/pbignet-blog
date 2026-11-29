@@ -1,4 +1,5 @@
 ---
+import type { Width, WidthOverride } from '../../lib/cover-widths'
 import type { CoverFrame } from '../../lib/frame-looks'
 /**
  * HeroPopColor — le **cover** d'article qui fait popper une couleur de la photo.
@@ -26,6 +27,7 @@ import type { CoverFrame } from '../../lib/frame-looks'
  * l'œil** — la méthode est dans PIPELINE §4.6b.
  */
 import type { SpotColor, SpotGround, SpotMask } from '../../lib/spot-hero'
+import { resolveWidths, WIDTHS } from '../../lib/cover-widths'
 import { frameMasks, ROOM_FROM, TITLE_ROOM } from '../../lib/frame-looks'
 import { imageRatio } from '../../lib/image-ratio'
 
@@ -116,6 +118,11 @@ interface Props {
   frames?: CoverFrame[]
   /** where the image's rectangle sits across the cover, 0 left … 1 right (frames only) */
   framesX?: number
+  /**
+   * The cover at 1080, 720 and on mobile: what each width sets over the one above it, frames
+   * included (cf. `src/lib/cover-widths.ts`). A cover framed or not stays so at every width.
+   */
+  widths?: Partial<Record<Width, WidthOverride>>
 }
 
 const {
@@ -137,6 +144,7 @@ const {
   spot = {},
   frames,
   framesX = 0.5,
+  widths,
 } = Astro.props
 
 const framed = Boolean(frames?.length)
@@ -173,6 +181,69 @@ const engine = {
   focalX: focal.x ?? 0.5,
   focalY: focal.y ?? 0.5,
 }
+
+/*
+ * A cover set width by width. Its vars are written per width (`--phTitleX-720`…), never
+ * under the names the CSS reads: those are set by the stylesheet, one media query per width
+ * (`[data-widths]` below), and the engine takes the recipe of the width it is seen at.
+ * A cover without widths takes none of this: its page is the same as before them.
+ */
+const widthsOn = Boolean(widths && Object.values(widths).some(Boolean))
+interface WidthLook { word: string, frames: CoverFrame[] }
+let widthVars: Record<string, string | number> = {}
+let widthRecipes: Record<string, unknown> | undefined
+let wordGroups: { word: string, fw: string }[] = []
+let frameGroups: { frames: CoverFrame[], fw: string, id: string }[] = []
+let freeAt: string | undefined
+if (widthsOn) {
+  const L = resolveWidths({ word: title, titleX, titleY, titleYMobile, titleInk, titleScale, height, focal, spot, frames, framesX, widths })
+  const looks = {} as Record<Width, WidthLook>
+  widthRecipes = {}
+  for (const w of WIDTHS) {
+    const l = L[w]
+    const wSpot = (l.spot ?? {}) as SpotRecipe
+    // framed or not is the cover's: a width changes its frames, never takes them all away
+    const wFrames = framed ? (l.frames?.length ? l.frames : frames!) : []
+    const wFramesX = l.framesX ?? framesX
+    const wPaper = wSpot.paper ?? [74, 78, 62]
+    looks[w] = { word: l.word ?? title, frames: wFrames }
+    widthVars = {
+      ...widthVars,
+      [`phGround-${w}`]: Array.isArray(wPaper) ? wPaper.join(', ') : String(wPaper),
+      [`phHeight-${w}`]: l.height ?? height,
+      [`phTitleX-${w}`]: l.titleX ?? 'var(--gutter)',
+      [`phTitleY-${w}`]: l.titleY ?? titleY,
+      [`phInk-${w}`]: `var(--cover-ink-${l.titleInk ?? titleInk})`,
+      ...(l.titleScale != null && { [`phTitleScale-${w}`]: l.titleScale }),
+      ...(framed && { [`phFramesX-${w}`]: wFramesX }),
+      ...(framed && wFramesX >= ROOM_FROM && { [`phTitleRoom-${w}`]: TITLE_ROOM }),
+    }
+    const wOwn = wSpot.masks ?? []
+    widthRecipes[w] = {
+      ...wSpot,
+      ...(framed && { masks: [...wOwn, ...frameMasks(wFrames)] }),
+      focalX: l.focal?.x ?? 0.5,
+      focalY: l.focal?.y ?? 0.5,
+    }
+  }
+  // the widths that show the same words, or the same frames, share their markup
+  function group<T>(key: (w: Width) => string, make: (w: Width, fw: string, i: number) => T): T[] {
+    const by = new Map<string, Width[]>()
+    for (const w of WIDTHS)
+      by.set(key(w), [...(by.get(key(w)) ?? []), w])
+    return [...by.values()].map((ws, i) => make(ws[0], ws.join(' '), i))
+  }
+  wordGroups = group(w => looks[w].word, (w, fw) => ({ word: looks[w].word, fw }))
+  if (framed) {
+    frameGroups = group(w => JSON.stringify(looks[w].frames), (w, fw, i) => ({ frames: looks[w].frames, fw, id: `${clipId}-${i}` }))
+    for (const g of frameGroups) {
+      for (const w of g.fw.split(' '))
+        widthVars[`phClip-${w}`] = `url(#${g.id})`
+    }
+    freeAt = (['720', 'mobile'] as Width[]).filter(w => L[w].titleFree).join(' ') || undefined
+  }
+}
+const styleVars = widthsOn ? { ...widthVars, ...(framed && { phRatio: ratio }) } : vars
 ---
 
 {/* la recipe passe par un data-attribut : `define:vars` sur un <script> le rendrait
@@ -185,13 +256,16 @@ const engine = {
   data-recipe={JSON.stringify(engine)}
   data-own-masks={framed ? ownMasks.length : undefined}
   data-frames={framed ? JSON.stringify({ frames, framesX }) : undefined}
-  data-title-free={framed && titleYMobile ? '' : undefined}
+  data-title-free={framed && titleYMobile && !widthsOn ? '' : undefined}
+  data-widths={widthsOn ? '' : undefined}
+  data-recipes={widthsOn ? JSON.stringify(widthRecipes) : undefined}
+  data-free={freeAt}
 >
   {framed
     ? (
         <div class="ph-stage">
           {/* the engine mounts here: its box is the image's own rectangle */}
-          <div class="ph-media" style={`clip-path: url(#${clipId})`}>
+          <div class="ph-media" style={widthsOn ? undefined : `clip-path: url(#${clipId})`}>
             {video && (
               <video
                 class="dvid"
@@ -208,12 +282,29 @@ const engine = {
             <img class="dsrc" src={photo.src} alt={photo.alt} />
             <canvas class="dither-canvas" aria-hidden="true"></canvas>
           </div>
-          <svg class="ph-clip" aria-hidden="true" width="0" height="0">
-            <clipPath id={clipId} clipPathUnits="objectBoundingBox">
-              {frames!.map(f => <rect x={f.x / 100} y={f.y / 100} width={f.w / 100} height={f.h / 100} />)}
-            </clipPath>
-          </svg>
-          {frames!.map(f => <span class="ph-frame" style={frameBox(f)}></span>)}
+          {widthsOn
+            ? (
+                <>
+                  <svg class="ph-clip" aria-hidden="true" width="0" height="0">
+                    {frameGroups.map(g => (
+                      <clipPath id={g.id} clipPathUnits="objectBoundingBox">
+                        {g.frames.map(f => <rect x={f.x / 100} y={f.y / 100} width={f.w / 100} height={f.h / 100} />)}
+                      </clipPath>
+                    ))}
+                  </svg>
+                  {frameGroups.flatMap(g => g.frames.map(f => <span class="ph-frame" style={frameBox(f)} data-fw={frameGroups.length > 1 ? g.fw : undefined}></span>))}
+                </>
+              )
+            : (
+                <>
+                  <svg class="ph-clip" aria-hidden="true" width="0" height="0">
+                    <clipPath id={clipId} clipPathUnits="objectBoundingBox">
+                      {frames!.map(f => <rect x={f.x / 100} y={f.y / 100} width={f.w / 100} height={f.h / 100} />)}
+                    </clipPath>
+                  </svg>
+                  {frames!.map(f => <span class="ph-frame" style={frameBox(f)}></span>)}
+                </>
+              )}
         </div>
       )
     : (
@@ -240,7 +331,9 @@ const engine = {
   {!framed && <div class="scrim" aria-hidden="true"></div>}
 
   {kicker && <div class="ph-kicker">{kicker}</div>}
-  <h1 class="ph-word">{title}</h1>
+  {wordGroups.length > 1
+    ? <h1 class="ph-word">{wordGroups.map(g => <span data-fw={g.fw}>{g.word}</span>)}</h1>
+    : <h1 class="ph-word">{wordGroups[0]?.word ?? title}</h1>}
 
   {(place || method) && (
     <div class="ph-sub">
@@ -254,12 +347,14 @@ const engine = {
 </section>
 
 <!-- la glissade : le fond dithéré se dépose dans le papier (a framed cover is paper already) -->
-{!framed && <div class="hero-fade" aria-hidden="true"></div>}
+{!framed && <div class="hero-fade" aria-hidden="true" data-widths={widthsOn ? '' : undefined}></div>}
 
 <script>
 import type { CoverFrame } from '../../lib/frame-looks'
+import type { SpotHeroHandle, SpotMask } from '../../lib/spot-hero'
+import { MEDIA } from '../../lib/cover-widths'
 import { frameMasks, ROOM_FROM, TITLE_ROOM } from '../../lib/frame-looks'
-import { mount } from '../../lib/spot-hero'
+import { mount, SPOT_DEFAULTS } from '../../lib/spot-hero'
 import { Topo } from '../../scripts/texture'
 
 const SVG = 'http://www.w3.org/2000/svg'
@@ -339,11 +434,29 @@ function holdFrames(hero: HTMLElement, stage: HTMLElement, handle: SpotHeroHandl
 }
 
 // une page peut porter plusieurs covers (page de preview) : on monte chacune.
+/**
+ * A cover set width by width: the recipe of the width it is seen at, the narrowest that
+ * matches, and the engine takes the next one when the window crosses a width's edge.
+ */
+function byWidth(hero: HTMLElement, onChange: (recipe: Record<string, unknown>) => void): Record<string, unknown> | null {
+  if (!hero.dataset.recipes)
+    return null
+  const recipes = JSON.parse(hero.dataset.recipes) as Record<string, Record<string, unknown>>
+  const queries = Object.entries(MEDIA).map(([w, q]) => [w, matchMedia(q)] as const)
+  const pick = () => recipes[queries.filter(([, m]) => m.matches).at(-1)?.[0] ?? '1440']
+  for (const [, m] of queries)
+    m.addEventListener('change', () => onChange(pick()))
+  return pick()
+}
+
 document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
-  const recipe = JSON.parse(hero.dataset.recipe ?? '{}')
+  let handle: SpotHeroHandle | undefined
+  // a width's recipe is whole: what it leaves out goes back to the engine's defaults
+  const recipe = byWidth(hero, r => handle?.update({ ...SPOT_DEFAULTS, masks: null, ...r }))
+    ?? JSON.parse(hero.dataset.recipe ?? '{}')
   // a framed cover screens its image's own rectangle, not the whole cover
   const stage = hero.querySelector<HTMLElement>('.ph-stage')
-  const handle = mount(stage?.querySelector<HTMLElement>('.ph-media') ?? hero, recipe)
+  handle = mount(stage?.querySelector<HTMLElement>('.ph-media') ?? hero, recipe)
   if (stage)
     holdFrames(hero, stage, handle, (recipe.masks ?? []).slice(0, Number(hero.dataset.ownMasks ?? 0)))
 
@@ -368,7 +481,7 @@ document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
 })
 </script>
 
-<style define:vars={vars}>
+<style define:vars={styleVars}>
   .post-hero {
     position: relative;
     width: 100%;
@@ -676,6 +789,91 @@ document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
   /* un trait d'union conditionnel (U+00AD) dans le mot ne coupe qu'en étroit */
   @media (min-width: 701px) {
     .ph-word { hyphens: none; }
+  }
+
+  /* A cover set width by width (`widths`): the vars each width wrote under its own name
+     become the ones the rules above read, one media query per width, narrowest last; a
+     width's frames and words show at that width only. A var a width leaves unset falls
+     back where it is read (`--phTitleScale`, `--phTitleRoom`). */
+  .post-hero[data-widths],
+  .hero-fade[data-widths] {
+    --phGround: var(--phGround-1440);
+    --phHeight: var(--phHeight-1440);
+    --phTitleX: var(--phTitleX-1440);
+    --phTitleYBase: var(--phTitleY-1440);
+    --phTitleYMobile: var(--phTitleY-1440);
+    --phTitleScale: var(--phTitleScale-1440);
+    --phFramesX: var(--phFramesX-1440);
+    --phTitleRoom: var(--phTitleRoom-1440);
+    --phClip: var(--phClip-1440);
+    --phInk: var(--phInk-1440);
+  }
+  .post-hero[data-widths] [data-fw] { display: none; }
+  .post-hero[data-widths] [data-fw~='1440'] { display: inline; }
+  @media (max-width: 1260px) {
+    .post-hero[data-widths],
+    .hero-fade[data-widths] {
+      --phGround: var(--phGround-1080);
+      --phHeight: var(--phHeight-1080);
+      --phTitleX: var(--phTitleX-1080);
+      --phTitleYBase: var(--phTitleY-1080);
+      --phTitleYMobile: var(--phTitleY-1080);
+      --phTitleScale: var(--phTitleScale-1080);
+      --phFramesX: var(--phFramesX-1080);
+      --phTitleRoom: var(--phTitleRoom-1080);
+      --phClip: var(--phClip-1080);
+      --phInk: var(--phInk-1080);
+    }
+    .post-hero[data-widths] [data-fw] { display: none; }
+    .post-hero[data-widths] [data-fw~='1080'] { display: inline; }
+  }
+  @media (max-width: 900px) {
+    .post-hero[data-widths],
+    .hero-fade[data-widths] {
+      --phGround: var(--phGround-720);
+      --phHeight: var(--phHeight-720);
+      --phTitleX: var(--phTitleX-720);
+      --phTitleYBase: var(--phTitleY-720);
+      --phTitleYMobile: var(--phTitleY-720);
+      --phTitleScale: var(--phTitleScale-720);
+      --phFramesX: var(--phFramesX-720);
+      --phTitleRoom: var(--phTitleRoom-720);
+      --phClip: var(--phClip-720);
+      --phInk: var(--phInk-720);
+    }
+    .post-hero[data-widths] [data-fw] { display: none; }
+    .post-hero[data-widths] [data-fw~='720'] { display: inline; }
+  }
+  @media (max-width: 700px) {
+    .post-hero[data-widths],
+    .hero-fade[data-widths] {
+      --phGround: var(--phGround-mobile);
+      --phHeight: var(--phHeight-mobile);
+      --phTitleX: var(--phTitleX-mobile);
+      --phTitleYBase: var(--phTitleY-mobile);
+      --phTitleYMobile: var(--phTitleY-mobile);
+      --phTitleScale: var(--phTitleScale-mobile);
+      --phFramesX: var(--phFramesX-mobile);
+      --phTitleRoom: var(--phTitleRoom-mobile);
+      --phClip: var(--phClip-mobile);
+      --phInk: var(--phInk-mobile);
+    }
+    .post-hero[data-widths] [data-fw] { display: none; }
+    .post-hero[data-widths] [data-fw~='mobile'] { display: inline; }
+  }
+  .post-hero[data-widths] .ph-media { clip-path: var(--phClip); }
+  .post-hero[data-widths] .ph-word,
+  .post-hero[data-widths] .ph-kicker { color: var(--phInk); }
+  /* stacked, the title placed by hand at the widths that say so (`titleFree`) */
+  @media (min-width: 701px) and (max-width: 860px) {
+    .post-hero[data-framed][data-free~='720'] .ph-kicker,
+    .post-hero[data-framed][data-free~='720'] .ph-word { position: absolute; }
+    .post-hero[data-framed][data-free~='720'] .ph-word { max-width: calc(100% - var(--phTitleX) - var(--gutter)); }
+  }
+  @media (max-width: 700px) {
+    .post-hero[data-framed][data-free~='mobile'] .ph-kicker,
+    .post-hero[data-framed][data-free~='mobile'] .ph-word { position: absolute; }
+    .post-hero[data-framed][data-free~='mobile'] .ph-word { max-width: calc(100% - var(--phTitleX) - var(--gutter)); }
   }
 
   /* imprimée, la cover ne doit pas manger une page entière — et l'invite à scroller

@@ -13,7 +13,9 @@
  * post without frames starts framed with one frame, the whole image.
  */
 import type { CollectionEntry } from 'astro:content'
+import { fileOverrides } from '../../lib/cover-widths'
 import CoverSlot from '../hero/CoverSlot.astro'
+import CoverWidths from './CoverWidths.astro'
 import FrameEditor from './FrameEditor.astro'
 import HeroTypeSwitch from './HeroTypeSwitch.astro'
 import SpotTweaks from './SpotTweaks.astro'
@@ -52,14 +54,19 @@ const links = TYPES.map(t => ({
 
 // the cover as this type mounts it: a still drops the video's rate; a framed one keeps the
 // post's frames, or starts with the whole image
+// the hero on the page is 1440's: the other widths are the strip's, set over it (cover-widths.ts)
+const widths = fileOverrides(cover)
 const { kind: _kind, spot = {}, frames, framesX, focal, ...layout } = cover as Cover & { video?: string }
 delete (layout as { video?: string }).video
+delete (layout as { widths?: unknown }).widths
+delete (layout as { titleYMobile?: string }).titleYMobile
 const { fps: _fps, speed: _speed, ...still } = spot as typeof spot & { fps?: number, speed?: number }
 const typeFrames = type.framed ? (frames ?? [{ x: 0, y: 0, w: 100, h: 100 }]) : undefined
 const mounted: Cover = type.video
   ? { ...layout, kind: 'video-dither', video: video!, spot, frames: typeFrames, framesX, focal: type.framed ? undefined : focal }
   : { ...layout, kind: 'pop-color', spot: type.framed ? { ...still, pop: false } : still, frames: typeFrames, framesX, focal: type.framed ? undefined : focal }
 
+const frameKey = `exhale.cover-frames.${slug}`
 const tool = {
   kind: mounted.kind,
   type: type.type,
@@ -68,10 +75,14 @@ const tool = {
   ...(type.video && { video }),
   slug,
   translation,
+  widths,
+  ...(typeFrames && { frameKey, frames: { frames: typeFrames, framesX } }),
 }
 ---
 
 <CoverSlot cover={mounted} fallbackTitle={fallbackTitle} />
+
+<CoverWidths kind={mounted.kind} widths={widths} frameKey={typeFrames && frameKey} />
 
 {typeFrames && (
   <FrameEditor
@@ -81,7 +92,8 @@ const tool = {
     framesX={framesX}
     cell={spot.cell}
     contrast={spot.contrast}
-    storageKey={`exhale.cover-frames.${slug}`}
+    storageKey={frameKey}
+    widths={widths}
   />
 )}
 

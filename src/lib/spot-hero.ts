@@ -164,7 +164,7 @@ export interface SpotHeroHandle {
   destroy: () => void
 }
 
-const DEFAULTS: SpotHeroOptions = {
+export const SPOT_DEFAULTS: SpotHeroOptions = {
   cell: 3,
   ink: [20, 22, 15],
   paper: [74, 78, 62],
@@ -287,7 +287,7 @@ export function mount(container: HTMLElement, opts: Partial<SpotHeroOptions> = {
   const video = container.querySelector<HTMLVideoElement>('video.dvid')
 
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-  const P: SpotHeroOptions = { ...DEFAULTS, ...opts }
+  const P: SpotHeroOptions = { ...SPOT_DEFAULTS, ...opts }
   let dir = chromaDir(P.keepColor)
 
   // the frame the engine samples: the video once it plays, the still before and without it

@@ -1,4 +1,5 @@
 ---
+import type { Width, WidthOverride } from '../../lib/cover-widths'
 /**
  * HeroVideoDither — the screened video cover: a short muted loop, screened frame by frame
  * with the blog's dither, the same way HeroPopColor screens a photo.
@@ -43,6 +44,8 @@ interface Props {
   /** the video seen through these windows only, on the page's paper (cf. HeroPopColor) */
   frames?: CoverFrame[]
   framesX?: number
+  /** the cover at 1080, 720 and on mobile (cf. HeroPopColor) */
+  widths?: Partial<Record<Width, WidthOverride>>
 }
 
 const { spot = {}, ...rest } = Astro.props

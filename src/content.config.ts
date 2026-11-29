@@ -53,6 +53,38 @@ const spotRecipe = z.object({
   groundLift: z.number().optional(),
 })
 
+/** a cover's windows on its image (percent of the image) */
+const coverFrames = z.array(z.object({
+  x: z.number().min(0).max(100),
+  y: z.number().min(0).max(100),
+  w: z.number().positive().max(100),
+  h: z.number().positive().max(100),
+  /** `colour`: the raw image; an object: the frame's own screen. Without it, the cover's */
+  look: z.union([
+    z.literal('colour'),
+    z.object({ ink: rgb.optional(), cell: z.number().optional(), contrast: z.number().optional() }),
+  ]).optional(),
+}))
+
+/**
+ * One width's setting (cf. `src/lib/cover-widths.ts`): only what differs from the width
+ * above it, frames and their looks included. A width not written takes the one above.
+ */
+const widthSetting = z.object({
+  word: z.string(),
+  titleX: z.string(),
+  titleY: z.string(),
+  titleInk: z.enum(['light', 'dark']),
+  titleScale: z.number().positive(),
+  /** a framed cover only: the title placed by hand when stacked, not set in the column */
+  titleFree: z.boolean(),
+  height: z.string(),
+  focal: z.object({ x: z.number(), y: z.number() }).partial(),
+  frames: coverFrames,
+  framesX: z.number().min(0).max(1),
+  spot: spotRecipe.extend({ speed: z.number() }).partial(),
+}).partial()
+
 /**
  * Chaque hero d'article a SON schéma — pas de contrat commun (décision 2026-08-05) :
  * les heros peuvent être très différents. Le frontmatter porte `kind`, et
@@ -81,19 +113,11 @@ const coverLayout = z.object({
    * the image seen through these windows only, cut in its own rectangle (percent of the
    * image); the rest of the cover is paper. Drawn in the editor of `/ds/cover-frames`.
    */
-  frames: z.array(z.object({
-    x: z.number().min(0).max(100),
-    y: z.number().min(0).max(100),
-    w: z.number().positive().max(100),
-    h: z.number().positive().max(100),
-    /** `colour`: the raw image; an object: the frame's own screen. Without it, the cover's */
-    look: z.union([
-      z.literal('colour'),
-      z.object({ ink: rgb.optional(), cell: z.number().optional(), contrast: z.number().optional() }),
-    ]).optional(),
-  })).optional(),
+  frames: coverFrames.optional(),
   /** where the image's rectangle sits across the cover, 0 left … 1 right */
   framesX: z.number().min(0).max(1).optional(),
+  /** the cover at 1080, 720 and on mobile: what each width sets over the one above */
+  widths: z.object({ 1080: widthSetting, 720: widthSetting, mobile: widthSetting }).partial().optional(),
 })
 
 const popColorCover = coverLayout.extend({

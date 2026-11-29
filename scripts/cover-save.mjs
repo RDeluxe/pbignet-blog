@@ -132,36 +132,53 @@ function maskLines(m, pad) {
  * @param {Record<string, any>} cover
  */
 export function coverBlock(cover) {
-  const lines = ['cover:']
-  for (const [k, v] of Object.entries(cover)) {
+  return ['cover:', ...fieldLines(cover, '  ')].join('\n')
+}
+
+/**
+ * A cover's fields, or a width's (`widths`: each width's own, nested the same way).
+ * @param {Record<string, any>} fields
+ * @param {string} pad
+ * @returns {string[]} the lines
+ */
+function fieldLines(fields, pad) {
+  const lines = []
+  for (const [k, v] of Object.entries(fields)) {
     if (v == null)
       continue
     if (k === 'focal') {
-      lines.push(`  focal: { x: ${v.x}, y: ${v.y} }`)
+      lines.push(`${pad}focal: ${scalar(v)}`)
     }
     else if (k === 'frames') {
-      lines.push('  frames:')
+      lines.push(`${pad}frames:`)
       for (const f of v)
-        lines.push(`    - ${scalar(f)}`)
+        lines.push(`${pad}  - ${scalar(f)}`)
     }
     else if (k === 'spot') {
-      lines.push('  spot:')
+      lines.push(`${pad}spot:`)
       for (const [sk, sv] of Object.entries(v)) {
         if (sk === 'masks') {
-          lines.push('    masks:')
+          lines.push(`${pad}  masks:`)
           for (const m of sv)
-            lines.push(...maskLines(m, '      '))
+            lines.push(...maskLines(m, `${pad}    `))
         }
         else {
-          lines.push(`    ${sk}: ${scalar(sv)}`)
+          lines.push(`${pad}  ${sk}: ${scalar(sv)}`)
         }
       }
     }
+    else if (k === 'widths') {
+      lines.push(`${pad}widths:`)
+      for (const [w, own] of Object.entries(v)) {
+        lines.push(`${pad}  ${str(w)}:`)
+        lines.push(...fieldLines(own, `${pad}    `))
+      }
+    }
     else {
-      lines.push(`  ${k}: ${scalar(v)}`)
+      lines.push(`${pad}${k}: ${scalar(v)}`)
     }
   }
-  return lines.join('\n')
+  return lines
 }
 
 /**

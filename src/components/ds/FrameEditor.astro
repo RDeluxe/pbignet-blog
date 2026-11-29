@@ -1,4 +1,5 @@
 ---
+import type { FileWidths } from '../../lib/cover-widths'
 /**
  * FrameEditor — the editor of a framed cover's windows, for `/ds/cover-frames`.
  *
@@ -31,9 +32,11 @@ interface Props {
   contrast?: number
   /** where the work persists; by default the image's, the post's on a post's cover tool */
   storageKey?: string
+  /** the post's own setting of each width (cover tool): a width's frames start there */
+  widths?: FileWidths
 }
 
-const { photo, video, frames, framesX = 0.5, cell = 3, contrast = 1, storageKey = `exhale.cover-frames.${photo}` } = Astro.props
+const { photo, video, frames, framesX = 0.5, cell = 3, contrast = 1, storageKey = `exhale.cover-frames.${photo}`, widths = {} } = Astro.props
 const ratio = imageRatio(photo) ?? 9 / 16
 const start = { frames, framesX }
 
@@ -50,6 +53,7 @@ const tones = [
   class="fe"
   data-start={JSON.stringify(start)}
   data-key={storageKey}
+  data-widths={JSON.stringify(widths)}
   data-cell={cell}
   data-contrast={contrast}
   style={`--fe-ratio: ${ratio}`}
@@ -120,7 +124,9 @@ const tones = [
 </div>
 
 <script>
+import type { FileWidths, Width } from '../../lib/cover-widths'
 import type { CoverFrame } from '../hero/HeroPopColor.astro'
+import { viewWidth, WIDTH_EVENT, widthKey, WORK_EVENT, workAt } from '../../lib/cover-widths'
 import { hasLook } from '../../lib/frame-looks'
 
 type FramedHero = HTMLElement & { setFrames?: (f: CoverFrame[]) => void, setFramesX?: (x: number) => void }
@@ -134,7 +140,12 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 const root = document.querySelector<HTMLElement>('.fe')
 if (root) {
   const start = JSON.parse(root.dataset.start ?? '{}') as State
-  const key = root.dataset.key!
+  const base = root.dataset.key!
+  const file = JSON.parse(root.dataset.widths ?? '{}') as FileWidths
+  // the width being set: the strip's (cover:width), or the one this page is a view of
+  const view = viewWidth()
+  let width: Width = view ?? '1440'
+  let key = widthKey(base, width)
   const board = root.querySelector<HTMLElement>('.fe-board')!
   const layer = root.querySelector<HTMLElement>('.fe-rects')!
   const holes = root.querySelector<SVGGElement>('.fe-holes')!
@@ -158,15 +169,21 @@ if (root) {
   // elements made here take the component's scoping attribute, or its styles would miss them
   const scope = [...root.attributes].find(a => a.name.startsWith('data-astro-cid'))?.name
 
-  const load = (): State => {
+  const parse = (raw: string): State | null => {
     try {
-      const saved = JSON.parse(localStorage.getItem(key) ?? 'null') as State | null
-      if (saved && Array.isArray(saved.frames))
-        return saved
+      const saved = JSON.parse(raw) as State | null
+      return saved && Array.isArray(saved.frames) ? saved : null
     }
-    catch {}
-    return structuredClone(start)
+    catch {
+      return null
+    }
   }
+  /** 1440's work is the tool's own; a width's is its own, the one above's, or the file's over it */
+  const top = (): State => parse(localStorage.getItem(base) ?? '') ?? structuredClone(start)
+  const load = (): State => structuredClone(workAt(width, base, file, top, parse, (above, own) => ({
+    frames: own.frames ?? above.frames,
+    framesX: own.framesX ?? above.framesX,
+  })))
   let state = load()
   let selected = -1
 
@@ -256,8 +273,10 @@ if (root) {
       hero.setFrames?.(state.frames)
       hero.setFramesX?.(state.framesX)
     })
-    if (save)
+    if (save) {
       localStorage.setItem(key, JSON.stringify(state))
+      document.dispatchEvent(new CustomEvent(WORK_EVENT, { detail: { w: width } }))
+    }
   }
 
   /* the pointer, in percent of the image */
@@ -375,10 +394,12 @@ if (root) {
       render()
     }
     else if (act === 'reset') {
+      // back to the page: a width's work goes, and the width is the file's again
       localStorage.removeItem(key)
-      state = structuredClone(start)
+      state = load()
       selected = -1
       render(false)
+      document.dispatchEvent(new CustomEvent(WORK_EVENT, { detail: { w: width } }))
     }
   })
 
@@ -454,11 +475,23 @@ if (root) {
     side.toggleAttribute('data-docked', true)
   }
 
+  // a view of one width (the strip's frames) shows its cover only: the board is the tool's
+  if (view)
+    root.hidden = true
+
   render(false)
-  // the cover tool's phone view is another window: it follows the frames drawn in this one
+  // the strip's views are other windows: they follow the frames drawn in this one
   window.addEventListener('storage', (e) => {
-    if (e.key !== key)
+    if (e.key !== base && !e.key?.startsWith(`${base}.w.`))
       return
+    state = load()
+    selected = -1
+    render(false)
+  })
+  // the strip chose another width: its frames, on the board and in the cover
+  document.addEventListener(WIDTH_EVENT, (e) => {
+    width = (e as CustomEvent<{ w: Width }>).detail.w
+    key = widthKey(base, width)
     state = load()
     selected = -1
     render(false)
@@ -471,6 +504,9 @@ if (root) {
 <style>
   /* A designer's tool: zero radius, no shadow. Internal values are literals (one
      component, PIPELINE §4.7), as in SpotTweaks. */
+  .fe[hidden] {
+    display: none;
+  }
   .fe {
     --fe-h: min(78vh, 760px);
 

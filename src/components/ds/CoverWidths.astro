@@ -1,0 +1,279 @@
+---
+/**
+ * CoverWidths — the cover tool's four widths, one under the other: 1440, 1080, 720 and mobile.
+ *
+ * A designer's tool, dev only (CoverTool). Each width is the tool's own page seen in a frame
+ * of that width (`?view=<w>`), its real breakpoints and all, scaled down only when wider than
+ * the column. Clicking a width makes it the one being set: the panel (SpotTweaks) and the
+ * frame editor take its setting, and the cover on the page shows it. A width not set takes
+ * the one above it; « Reprendre » gives a width back to the one above (cover-widths.ts).
+ */
+import type { FileWidths } from '../../lib/cover-widths'
+import { ABOVE, LABEL, VIEWPORT, WIDTHS } from '../../lib/cover-widths'
+
+interface Props {
+  /** the hero type mounted: the panel's work is kept per type */
+  kind: string
+  /** the post's own setting of each width but 1440 */
+  widths: FileWidths
+  /** a framed cover: where the frame editor keeps its work */
+  frameKey?: string
+}
+
+const { kind, widths, frameKey } = Astro.props
+---
+
+<section
+  class="cw"
+  aria-label="La cover à chaque largeur"
+  data-kind={kind}
+  data-widths={JSON.stringify(widths)}
+  data-frame-key={frameKey}
+>
+  {WIDTHS.map(w => (
+    <div class="cw-card" data-w={w} data-on={w === '1440' ? '' : undefined} style={`--cw-w: ${VIEWPORT[w].w}; --cw-h: ${VIEWPORT[w].h}`}>
+      <header class="cw-head">
+        <span class="cw-name">{LABEL[w]}{w !== 'mobile' && ' px'}</span>
+        <span class="cw-state" data-state>{w === '1440' ? 'la cover' : ''}</span>
+        {ABOVE[w] && (
+          <button class="cw-back" type="button" data-back={w}>Reprendre {LABEL[ABOVE[w]!]}</button>
+        )}
+      </header>
+      <div class="cw-view">
+        <button class="cw-hit" type="button" data-pick={w} aria-label={`Régler ${LABEL[w]}`}></button>
+      </div>
+    </div>
+  ))}
+</section>
+
+<script>
+import type { FileWidths, Width } from '../../lib/cover-widths'
+import { ABOVE, FRAME_KEYS, INHERIT, LABEL, ownAt, VIEWPORT, viewWidth, WIDTH_EVENT, widthKey, WORK_EVENT } from '../../lib/cover-widths'
+
+const root = document.querySelector<HTMLElement>('.cw')
+if (root && viewWidth()) {
+  // a width's view is a page of its own: it shows its cover, not the strip
+  root.hidden = true
+  // nor the dev toolbar, which would sit over the cover's lines under the title
+  document.documentElement.toggleAttribute('data-cw-view', true)
+}
+else if (root) {
+  const file = JSON.parse(root.dataset.widths ?? '{}') as FileWidths
+  // the panel's key (SpotTweaks STORAGE_KEY) and the frame editor's
+  const lookKey = `tweaks-ds-cover-tool.${root.dataset.kind}.${location.pathname}.v1`
+  const frameKey = root.dataset.frameKey
+  const cards = [...root.querySelectorAll<HTMLElement>('.cw-card')]
+  const scope = [...root.attributes].find(a => a.name.startsWith('data-astro-cid'))?.name
+  let active: Width = '1440'
+
+  /* each width's view: this page at that width, its frame scaled to the column */
+  for (const card of cards) {
+    const w = card.dataset.w as Width
+    const view = card.querySelector<HTMLElement>('.cw-view')!
+    const frame = document.createElement('iframe')
+    if (scope)
+      frame.setAttribute(scope, '')
+    frame.className = 'cw-frame'
+    frame.title = `La cover à ${LABEL[w]}`
+    frame.tabIndex = -1
+    frame.src = `${location.pathname}?view=${w}`
+    view.prepend(frame)
+  }
+  const fit = (): void => {
+    for (const card of cards) {
+      const view = card.querySelector<HTMLElement>('.cw-view')!
+      const { w } = VIEWPORT[card.dataset.w as Width]
+      view.style.setProperty('--cw-s', String(Math.min(1, card.clientWidth / w)))
+    }
+  }
+  fit()
+  new ResizeObserver(fit).observe(root)
+
+  /** a width set by the panel's work, the frames' or the file, or else taking the one above */
+  const own = (w: Width): boolean =>
+    ownAt(w, lookKey, file, o => Object.keys(o).some(k => !(FRAME_KEYS as readonly string[]).includes(k)))
+    || Boolean(frameKey && ownAt(w, frameKey, file, o => FRAME_KEYS.some(k => o[k] != null)))
+
+  function paint(): void {
+    for (const card of cards) {
+      const w = card.dataset.w as Width
+      card.toggleAttribute('data-on', w === active)
+      card.querySelector<HTMLElement>('[data-pick]')!.setAttribute('aria-pressed', String(w === active))
+      const up = ABOVE[w]
+      if (!up)
+        continue
+      const set = own(w)
+      card.querySelector<HTMLElement>('[data-state]')!.textContent = set ? 'réglée' : `reprend ${LABEL[up]}`
+      card.querySelector<HTMLButtonElement>('[data-back]')!.disabled = !set
+    }
+  }
+
+  root.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement
+    const pick = t.closest<HTMLElement>('[data-pick]')?.dataset.pick as Width | undefined
+    const back = t.closest<HTMLElement>('[data-back]')?.dataset.back as Width | undefined
+    if (back) {
+      // the width takes the one above again, whatever the file or the work said
+      localStorage.setItem(widthKey(lookKey, back), INHERIT)
+      if (frameKey)
+        localStorage.setItem(widthKey(frameKey, back), INHERIT)
+      // the editors reload the width being set, and the views follow the storage
+      document.dispatchEvent(new CustomEvent(WIDTH_EVENT, { detail: { w: active } }))
+      document.dispatchEvent(new CustomEvent(WORK_EVENT, { detail: { w: back } }))
+      return
+    }
+    if (pick && pick !== active) {
+      active = pick
+      document.dispatchEvent(new CustomEvent(WIDTH_EVENT, { detail: { w: pick } }))
+      paint()
+    }
+  })
+  document.addEventListener(WORK_EVENT, paint)
+  paint()
+}
+</script>
+
+<style>
+  /* A designer's tool: zero radius, no shadow. Internal values are literals (one component,
+     PIPELINE §4.7), as in SpotTweaks and FrameEditor. */
+  .cw {
+    display: grid;
+    /* the frames keep their real width in the layout: the column must not grow to it */
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+    padding: 32px var(--gutter);
+    font-family: var(--sans);
+    color: var(--ink);
+  }
+  .cw[hidden],
+  :global(html[data-cw-view] astro-dev-toolbar) {
+    display: none !important;
+  }
+  .cw-card {
+    /* the tile's crosses (D2): the signal of the width being set */
+    --cx-len: var(--cross-size);
+    --cx-w: var(--cross-weight);
+    --cx-out: var(--cross-out);
+    --cx-mid: calc((var(--cx-len) - var(--cx-w)) / 2);
+    --cx-bar: linear-gradient(var(--ink-2) 0 0);
+
+    position: relative;
+    box-sizing: border-box;
+    justify-self: start;
+    width: min(100%, calc(var(--cw-w) * 1px + 2px));
+    border: 1px solid var(--line);
+    background: var(--paper);
+    transition: background var(--dur-base) ease, border-color var(--dur-base) ease;
+  }
+  .cw-card::before,
+  .cw-card::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--cx-out));
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--dur-fast) ease;
+    background-repeat: no-repeat;
+    background-image: var(--cx-bar), var(--cx-bar), var(--cx-bar), var(--cx-bar);
+  }
+  .cw-card::before {
+    background-size: var(--cx-w) var(--cx-len);
+    background-position:
+      left var(--cx-mid) top 0,
+      right var(--cx-mid) top 0,
+      left var(--cx-mid) bottom 0,
+      right var(--cx-mid) bottom 0;
+  }
+  .cw-card::after {
+    background-size: var(--cx-len) var(--cx-w);
+    background-position:
+      left 0 top var(--cx-mid),
+      right 0 top var(--cx-mid),
+      left 0 bottom var(--cx-mid),
+      right 0 bottom var(--cx-mid);
+  }
+  .cw-card:hover,
+  .cw-card[data-on] {
+    background: var(--paper-2);
+    border-color: var(--ink-2);
+  }
+  .cw-card:hover::before,
+  .cw-card:hover::after,
+  .cw-card[data-on]::before,
+  .cw-card[data-on]::after {
+    opacity: 1;
+  }
+  .cw-head {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .cw-name {
+    font-family: var(--mono);
+    font-size: var(--fs-data);
+    letter-spacing: 0.04em;
+  }
+  .cw-state {
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+  .cw-card[data-on] .cw-state::after {
+    content: ' · en réglage';
+    color: var(--ink);
+  }
+  .cw-back {
+    margin-left: auto;
+    padding: 4px 8px;
+    border: 1px solid var(--line);
+    background: none;
+    font: inherit;
+    font-size: 12px;
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+  .cw-back:hover:not(:disabled) {
+    border-color: var(--ink);
+    color: var(--ink);
+  }
+  .cw-back:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  /* the view keeps its width's real size, scaled down only when the column is narrower */
+  .cw-view {
+    --cw-s: 1;
+
+    position: relative;
+    height: calc(var(--cw-h) * var(--cw-s) * 1px);
+    overflow: hidden;
+  }
+  .cw-frame {
+    display: block;
+    width: calc(var(--cw-w) * 1px);
+    height: calc(var(--cw-h) * 1px);
+    border: 0;
+    transform: scale(var(--cw-s));
+    transform-origin: 0 0;
+    pointer-events: none;
+  }
+  .cw-hit {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+  }
+  .cw-hit:focus-visible {
+    outline: 1px solid var(--ink);
+    outline-offset: -4px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cw-card,
+    .cw-card::before,
+    .cw-card::after {
+      transition: none;
+    }
+  }
+</style>
