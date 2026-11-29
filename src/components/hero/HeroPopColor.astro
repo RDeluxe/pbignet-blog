@@ -402,11 +402,16 @@ document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
   .post-hero[data-framed] .ph-vcap,
   .post-hero[data-framed] .ph-cue { color: var(--cover-ink-dark); }
   .post-hero[data-framed] .ph-sub .sm { color: var(--ink-3); }
-  .post-hero[data-framed] .ph-word { max-width: min(60%, var(--phTitleRoom, 60%)); }
+  /* the title keeps to the paper left of the image, and scales down to keep to it: at its full
+     size it would run to six lines in a third of the cover */
+  .post-hero[data-framed] .ph-word {
+    max-width: min(60%, var(--phTitleRoom, 60%));
+    font-size: min(var(--fs-cover), calc(var(--phTitleRoom, 1000px) * 0.205));
+  }
 
-  /* Narrow, a framed cover stacks: the title, then the image's rectangle at the page's width
+  /* Narrow, a framed cover stacks: the title across the column, then the image's rectangle
      (at most most of a screen tall), then the lines under the title. The cover grows to fit. */
-  @media (max-width: 1100px) {
+  @media (max-width: 860px) {
     .post-hero[data-framed] {
       --ph-stage-w: min(100cqw, calc(80svh * var(--phRatio)));
 
@@ -416,7 +421,7 @@ document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
       gap: var(--space-2xl);
       height: auto;
       min-height: 0;
-      padding: clamp(72px, 11svh, 112px) var(--gutter) var(--space-4xl);
+      padding: clamp(72px, 11svh, 112px) var(--gutter) var(--space-xl);
     }
     .post-hero[data-framed] .ph-stage {
       position: relative;
@@ -431,8 +436,15 @@ document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
     .post-hero[data-framed] .ph-sub {
       position: static;
     }
-    .post-hero[data-framed] .ph-word { max-width: 60cqw; }
-    .post-hero[data-framed] .ph-sub { order: 2; }
+    .post-hero[data-framed] .ph-word {
+      max-width: none;
+      font-size: var(--fs-cover);
+    }
+    /* the image's last frame ends short of its rectangle: the caption comes up under it */
+    .post-hero[data-framed] .ph-sub {
+      order: 2;
+      margin-top: calc(-1 * var(--space-xl));
+    }
     .post-hero[data-framed] .ph-vcap,
     .post-hero[data-framed] .ph-cue { display: none; }
   }

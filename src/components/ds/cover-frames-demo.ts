@@ -12,11 +12,11 @@ export const coverFrames: CoverFrame[] = [
   { x: 4, y: 76, w: 92, h: 20 },
 ]
 
-/** an oval of the raw image around the tit, which the screen would lose (a photo zone) */
-const titSpot: [number, number][] = Array.from({ length: 10 }, (_, i) => [
-  +(0.59 + 0.13 * Math.cos(i * Math.PI / 5)).toFixed(3),
-  +(0.415 + 0.085 * Math.sin(i * Math.PI / 5)).toFixed(3),
-])
+/**
+ * The tit is lost in the screen: its frame shows the raw image (a photo zone), the one spot of
+ * colour on the cover. The zone runs a little past the frame, whose clip gives the clean edge.
+ */
+const titSpot: [number, number][] = [[0.27, 0.26], [0.75, 0.26], [0.75, 0.54], [0.27, 0.54]]
 
 export const gainesFlow = {
   video: '/ds/cover-video/gaines-flow.mp4',
@@ -35,6 +35,6 @@ export const gainesFlow = {
     boil: 0.05,
     fps: 12,
     speed: 1,
-    masks: [{ mode: 'photo', pts: titSpot, curve: true }],
+    masks: [{ mode: 'photo', pts: titSpot }],
   } satisfies SpotRecipe,
 }
