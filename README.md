@@ -87,7 +87,9 @@ pnpm post:import                                  # tout VAULT_ARTICLES_DIR
 Une note donne `src/content/writing/<slug>.mdoc`, et ses images vont dans
 `public/writing/<slug>/`. Le script est relançable : il réécrit les mêmes fichiers, et une
 image déjà présente n'est ni retéléchargée ni réencodée. Une retouche faite à la main dans
-le `.mdoc` est donc écrasée au prochain import de la même note : on corrige la note.
+le `.mdoc` est donc écrasée au prochain import de la même note, couverture comprise : l'import
+ne sert qu'une fois. Ensuite on corrige l'article dans le repo, ou l'on reprend une correction
+faite dans la note du vault par la skill `synchronise-article` (« synchronise l'article »).
 
 Ce que la note fournit, dans son frontmatter :
 
