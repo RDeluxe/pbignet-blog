@@ -12,17 +12,22 @@
  *
  * A second route, `/__cover-media`, takes the image or video dropped on the cover tool and
  * stores it in `public/` (images in `photos/source/`, videos in `video/`), never over another
- * file; the tool then saves it as the post's media (`saveCover({ media })`).
+ * file and without its metadata (scripts/media-clean.mjs: no GPS in public/); the tool then
+ * saves it as the post's media (`saveCover({ media })`).
  */
 import { Buffer } from 'node:buffer'
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { parse } from 'yaml'
+import { cleanMedia } from './media-clean.mjs'
 
 const ROUTE = '/__cover-save'
 const MEDIA_ROUTE = '/__cover-media'
-/** where a dropped file goes, by its extension; never `photos/` itself, whose PNGs are dithered */
+/**
+ * where a dropped file goes, by its extension; never `photos/` itself, whose PNGs are dithered.
+ * No AVIF: its metadata cannot be taken out without a tool. A WebM passes as it is.
+ */
 const MEDIA_DIRS = [
-  { ext: /^(?:jpe?g|png|webp|avif)$/, dir: 'photos/source/' },
+  { ext: /^(?:jpe?g|png|webp)$/, dir: 'photos/source/' },
   { ext: /^(?:mp4|webm)$/, dir: 'video/' },
 ]
 const MEDIA_MAX = 300 * 1024 * 1024
@@ -296,9 +301,11 @@ export function storeMedia(name, bytes) {
   const ext = m?.[2] === 'jpeg' ? 'jpg' : m?.[2]
   const where = ext && MEDIA_DIRS.find(d => d.ext.test(ext))
   if (!m || !ext || !where)
-    throw new Error(`${name}: only an image (jpg, png, webp, avif) or a video (mp4, webm)`)
+    throw new Error(`${name}: only an image (jpg, png, webp) or a video (mp4, webm)`)
   if (!bytes.length || bytes.length > MEDIA_MAX)
     throw new Error(`${name}: empty, or over ${MEDIA_MAX / 1024 / 1024} MB`)
+  // what the file says about where it was taken never reaches public/
+  bytes = cleanMedia(ext, bytes)
   const base = m[1].normalize('NFD').replace(/\p{M}/gu, '').replace(/[^a-z\d]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'cover'
   const dir = new URL(where.dir, PUBLIC)
   mkdirSync(dir, { recursive: true })
