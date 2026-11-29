@@ -1,4 +1,5 @@
 ---
+import type { CoverFrame } from '../../lib/frame-looks'
 /**
  * HeroPopColor — le **cover** d'article qui fait popper une couleur de la photo.
  *
@@ -25,15 +26,10 @@
  * l'œil** — la méthode est dans PIPELINE §4.6b.
  */
 import type { SpotColor, SpotGround, SpotMask } from '../../lib/spot-hero'
+import { frameMasks } from '../../lib/frame-looks'
 import { imageRatio } from '../../lib/image-ratio'
 
-/** a window cut in the image's rectangle, in percent of the image (0..100) */
-export interface CoverFrame {
-  x: number
-  y: number
-  w: number
-  h: number
-}
+export type { CoverFrame, FrameLook } from '../../lib/frame-looks'
 
 export interface SpotRecipe {
   /** la couleur à conserver — sa teinte décide de ce qui reste en couleur */
@@ -165,8 +161,11 @@ const vars = {
   ...(framed && framesX >= 0.75 && { phTitleRoom: 'calc((100cqw - 2 * var(--gutter) - var(--ph-stage-w)) * var(--phFramesX) - var(--gutter))' }),
 }
 
+// a frame that carries a look is a zone of the engine, after the recipe's own zones
+const ownMasks = spot.masks ?? []
 const engine = {
   ...spot,
+  ...(framed && { masks: [...ownMasks, ...frameMasks(frames!)] }),
   focalX: focal.x ?? 0.5,
   focalY: focal.y ?? 0.5,
 }
@@ -180,6 +179,7 @@ const engine = {
   data-framed={framed ? '' : undefined}
   data-screen-label="Cover"
   data-recipe={JSON.stringify(engine)}
+  data-own-masks={framed ? ownMasks.length : undefined}
 >
   {framed
     ? (
@@ -251,8 +251,9 @@ const engine = {
 {!framed && <div class="hero-fade" aria-hidden="true"></div>}
 
 <script>
-import type { SpotHeroHandle } from '../../lib/spot-hero'
-import type { CoverFrame } from './HeroPopColor.astro'
+import type { CoverFrame } from '../../lib/frame-looks'
+import type { SpotHeroHandle, SpotMask } from '../../lib/spot-hero'
+import { frameMasks } from '../../lib/frame-looks'
 import { mount } from '../../lib/spot-hero'
 import { Topo } from '../../scripts/texture'
 
@@ -260,10 +261,11 @@ const SVG = 'http://www.w3.org/2000/svg'
 
 /**
  * Redraws a framed cover's windows (the editor of `/ds/cover-frames` calls it through
- * `hero.setFrames`): the clip path's rects, and the frames drawn over them. The spans take
- * the stage's scoping attribute, or the component's styles would miss them.
+ * `hero.setFrames`): the clip path's rects, the frames drawn over them, and the engine's
+ * zones for their looks, after the recipe's own. The spans take the stage's scoping
+ * attribute, or the component's styles would miss them.
  */
-function setFrames(stage: HTMLElement, frames: CoverFrame[]): void {
+function setFrames(stage: HTMLElement, handle: SpotHeroHandle, own: SpotMask[], frames: CoverFrame[]): void {
   const clip = stage.querySelector('clipPath')
   if (!clip)
     return
@@ -285,6 +287,7 @@ function setFrames(stage: HTMLElement, frames: CoverFrame[]): void {
     span.style.cssText = `left: ${f.x}%; top: ${f.y}%; width: ${f.w}%; height: ${f.h}%`
     stage.append(span)
   }
+  handle.update({ masks: [...own, ...frameMasks(frames)] })
 }
 
 // une page peut porter plusieurs covers (page de preview) : on monte chacune.
@@ -293,8 +296,10 @@ document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
   // a framed cover screens its image's own rectangle, not the whole cover
   const stage = hero.querySelector<HTMLElement>('.ph-stage')
   const handle = mount(stage?.querySelector<HTMLElement>('.ph-media') ?? hero, recipe)
-  if (stage)
-    (hero as HTMLElement & { setFrames?: (f: CoverFrame[]) => void }).setFrames = f => setFrames(stage, f)
+  if (stage) {
+    const own = (recipe.masks ?? []).slice(0, Number(hero.dataset.ownMasks ?? 0)) as SpotMask[]
+    ;(hero as HTMLElement & { setFrames?: (f: CoverFrame[]) => void }).setFrames = f => setFrames(stage, handle, own, f)
+  }
 
   // le handle est exposé sur l'élément pour l'outillage de design (SpotTweaks, /ds) —
   // mécanisme invisible au rendu, aucun style ne bouge

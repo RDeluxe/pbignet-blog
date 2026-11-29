@@ -12,6 +12,9 @@
  * Drawing: drag on the image to draw a frame, drag a frame to move it, drag a corner to
  * resize it, Delete removes the selected one, the arrows nudge it (Shift: by 2%). The work
  * persists in localStorage; « Revenir à la page » drops it for the frames the page gives.
+ *
+ * Each frame carries its look, set on the selected one: the cover's screen, a screen of its
+ * own (tone, cell, contrast), or the image in colour. The tones are the blog's inks.
  */
 import type { CoverFrame } from '../hero/HeroPopColor.astro'
 import { imageRatio } from '../../lib/image-ratio'
@@ -23,14 +26,32 @@ interface Props {
   /** the frames the page mounts: the editor starts there */
   frames: CoverFrame[]
   framesX?: number
+  /** the cover's own screen: where a frame's screen starts, and the step of its cell */
+  cell?: number
+  contrast?: number
 }
 
-const { photo, video, frames, framesX = 0.5 } = Astro.props
+const { photo, video, frames, framesX = 0.5, cell = 3, contrast = 1 } = Astro.props
 const ratio = imageRatio(photo) ?? 9 / 16
 const start = { frames, framesX }
+
+/** the tones a frame's screen can take: the cover's ink, then the blog's inks (tokens) */
+const tones = [
+  { label: 'Encre de la cover', rgb: '', css: 'var(--ink)' },
+  { label: 'Olive', rgb: '61,73,29', css: 'var(--olive)' },
+  { label: 'Sépia', rgb: '154,120,56', css: 'var(--sepia)' },
+  { label: 'Rouge riso', rgb: '212,74,44', css: 'var(--riso-red)' },
+]
 ---
 
-<div class="fe" data-start={JSON.stringify(start)} data-key={`exhale.cover-frames.${photo}`} style={`--fe-ratio: ${ratio}`}>
+<div
+  class="fe"
+  data-start={JSON.stringify(start)}
+  data-key={`exhale.cover-frames.${photo}`}
+  data-cell={cell}
+  data-contrast={contrast}
+  style={`--fe-ratio: ${ratio}`}
+>
   <div class="fe-board" aria-label="L’image : dessine des cadres en glissant">
     {video
       ? <video class="fe-media" src={video} poster={photo} muted loop playsinline autoplay aria-hidden="true"></video>
@@ -57,6 +78,36 @@ const start = { frames, framesX }
       <button class="fe-btn" type="button" data-act="reset">Revenir à la page</button>
     </div>
 
+    <div class="fe-sec">Traitement du cadre <output data-out="sel"></output></div>
+    <p class="fe-help" data-look-empty>Choisis un cadre pour régler son traitement.</p>
+    <div data-look hidden>
+      <div class="fe-actions">
+        <button class="fe-btn" type="button" data-mode="cover">Trame de la cover</button>
+        <button class="fe-btn" type="button" data-mode="screen">Sa trame</button>
+        <button class="fe-btn" type="button" data-mode="colour">Couleur</button>
+      </div>
+      <div class="fe-screen" data-screen hidden>
+        <span class="fe-lbl">Ton</span>
+        <div class="fe-tones">
+          {tones.map(t => (
+            <button class="fe-tone" type="button" data-tone={t.rgb} title={t.label} aria-label={t.label} style={`background: ${t.css}`}></button>
+          ))}
+          <label class="fe-other">
+            <input class="fe-pickc" type="color" data-knob="ink" value="#1b1a16" />
+            <span class="fe-lbl">Autre</span>
+          </label>
+        </div>
+        <label class="fe-row">
+          <span class="fe-lbl">Cellule <output data-out="cell">{cell}</output></span>
+          <input type="range" data-knob="cell" min={cell} max={cell * 6} step={cell} value={cell} />
+        </label>
+        <label class="fe-row">
+          <span class="fe-lbl">Contraste <output data-out="contrast">{contrast}</output></span>
+          <input type="range" data-knob="contrast" min="0.5" max="3" step="0.05" value={contrast} />
+        </label>
+      </div>
+    </div>
+
     <div class="fe-sec">Place de l’image dans la cover</div>
     <label class="fe-row">
       <span class="fe-lbl">Gauche … droite <output data-out="framesX">{framesX}</output></span>
@@ -70,7 +121,8 @@ const start = { frames, framesX }
 </div>
 
 <script>
-import type { CoverFrame } from '../hero/HeroPopColor.astro'
+import type { CoverFrame, FrameLook } from '../hero/HeroPopColor.astro'
+import { hasLook } from '../../lib/frame-looks'
 
 type FramedHero = HTMLElement & { setFrames?: (f: CoverFrame[]) => void }
 interface State { frames: CoverFrame[], framesX: number }
@@ -90,6 +142,14 @@ if (root) {
   const list = root.querySelector<HTMLOListElement>('.fe-list')!
   const out = root.querySelector<HTMLElement>('[data-recipe-out]')!
   const xKnob = root.querySelector<HTMLInputElement>('[data-knob="framesX"]')!
+  const lookBox = root.querySelector<HTMLElement>('[data-look]')!
+  const lookEmpty = root.querySelector<HTMLElement>('[data-look-empty]')!
+  const screenBox = root.querySelector<HTMLElement>('[data-screen]')!
+  const inkKnob = root.querySelector<HTMLInputElement>('[data-knob="ink"]')!
+  const cellKnob = root.querySelector<HTMLInputElement>('[data-knob="cell"]')!
+  const contrastKnob = root.querySelector<HTMLInputElement>('[data-knob="contrast"]')!
+  const baseCell = Number(root.dataset.cell)
+  const baseContrast = Number(root.dataset.contrast)
   // elements made here take the component's scoping attribute, or its styles would miss them
   const scope = [...root.attributes].find(a => a.name.startsWith('data-astro-cid'))?.name
 
@@ -113,8 +173,53 @@ if (root) {
     return e
   }
 
+  /* a frame's look: the cover's screen, its own, or the image in colour */
+  type Mode = 'cover' | 'screen' | 'colour'
+  const modeOf = (f: CoverFrame): Mode => f.look === 'colour' ? 'colour' : f.look ? 'screen' : 'cover'
+  const screenOf = (f: CoverFrame) => (typeof f.look === 'object' ? f.look : {})
+  const hex = (c: number[]) => `#${c.map(v => v.toString(16).padStart(2, '0')).join('')}`
+  const rgbOf = (h: string): [number, number, number] => [1, 3, 5].map(i => Number.parseInt(h.slice(i, i + 2), 16)) as [number, number, number]
+
+  function lookText(look?: FrameLook): string {
+    if (look === 'colour')
+      return ', look: colour'
+    if (!look)
+      return ''
+    const parts = [
+      look.ink && `ink: [${look.ink.join(', ')}]`,
+      look.cell != null && `cell: ${look.cell}`,
+      look.contrast != null && `contrast: ${look.contrast}`,
+    ].filter(Boolean)
+    return parts.length ? `, look: { ${parts.join(', ')} }` : ''
+  }
+  const lookLabel = (f: CoverFrame) => !hasLook(f) ? '' : f.look === 'colour' ? ' · couleur' : ' · sa trame'
+
+  /* the selected frame's look, in the side panel */
+  function syncLook(): void {
+    const f = state.frames[selected]
+    lookBox.hidden = !f
+    lookEmpty.hidden = Boolean(f)
+    root!.querySelector('[data-out="sel"]')!.textContent = f ? String(selected + 1) : ''
+    if (!f)
+      return
+    const mode = modeOf(f)
+    root!.querySelectorAll<HTMLElement>('[data-mode]').forEach(b => b.classList.toggle('is-on', b.dataset.mode === mode))
+    screenBox.hidden = mode !== 'screen'
+    const sc = screenOf(f)
+    const tone = sc.ink?.join(',') ?? ''
+    const known = [...root!.querySelectorAll<HTMLElement>('[data-tone]')].some(b => b.dataset.tone === tone)
+    root!.querySelectorAll<HTMLElement>('[data-tone]').forEach(b => b.classList.toggle('is-on', b.dataset.tone === tone))
+    // the picker shows a tone only when it is the frame's own, not one of the swatches
+    inkKnob.classList.toggle('is-on', !known)
+    inkKnob.value = !known && sc.ink ? hex(sc.ink) : '#ffffff'
+    cellKnob.value = String(sc.cell ?? baseCell)
+    contrastKnob.value = String(sc.contrast ?? baseContrast)
+    root!.querySelector('[data-out="cell"]')!.textContent = cellKnob.value
+    root!.querySelector('[data-out="contrast"]')!.textContent = contrastKnob.value
+  }
+
   function recipe(): string {
-    const lines = state.frames.map(f => `    - { x: ${f.x}, y: ${f.y}, w: ${f.w}, h: ${f.h} }`)
+    const lines = state.frames.map(f => `    - { x: ${f.x}, y: ${f.y}, w: ${f.w}, h: ${f.h}${lookText(f.look)} }`)
     return `  frames:\n${lines.join('\n') || '    []'}\n  framesX: ${state.framesX}`
   }
 
@@ -127,7 +232,7 @@ if (root) {
       if (i === selected)
         r.classList.add('is-on')
       const n = el('span', 'fe-n')
-      n.textContent = String(i + 1)
+      n.textContent = `${i + 1}${lookLabel(f)}`
       r.append(n)
       for (const c of ['nw', 'ne', 'sw', 'se']) {
         const h = el('span', 'fe-h')
@@ -150,13 +255,14 @@ if (root) {
       const b = el('button', 'fe-pick')
       b.type = 'button'
       b.dataset.i = String(i)
-      b.textContent = `${i + 1} · x ${f.x} y ${f.y} · ${f.w} × ${f.h}`
+      b.textContent = `${i + 1} · x ${f.x} y ${f.y} · ${f.w} × ${f.h}${lookLabel(f)}`
       if (i === selected)
         b.classList.add('is-on')
       li.append(b)
       return li
     }))
     out.textContent = recipe()
+    syncLook()
     xKnob.value = String(state.framesX)
     root!.querySelector('[data-out="framesX"]')!.textContent = String(state.framesX)
     document.querySelectorAll<FramedHero>('.post-hero[data-framed]').forEach((hero) => {
@@ -292,6 +398,45 @@ if (root) {
     }
   })
 
+  /* the look of the selected frame */
+  root.addEventListener('click', (e) => {
+    const f = state.frames[selected]
+    const t = e.target as HTMLElement
+    const mode = t.closest<HTMLElement>('[data-mode]')?.dataset.mode as Mode | undefined
+    const tone = t.closest<HTMLElement>('[data-tone]')?.dataset.tone
+    if (!f || (mode == null && tone == null))
+      return
+    if (mode === 'colour')
+      f.look = 'colour'
+    else if (mode === 'cover')
+      delete f.look
+    else if (mode === 'screen' && modeOf(f) !== 'screen')
+      f.look = {}
+    if (tone != null) {
+      const sc = screenOf(f)
+      if (tone)
+        sc.ink = tone.split(',').map(Number) as [number, number, number]
+      else
+        delete sc.ink
+      f.look = sc
+    }
+    render()
+  })
+  inkKnob.addEventListener('input', () => {
+    const f = state.frames[selected]
+    if (f)
+      f.look = { ...screenOf(f), ink: rgbOf(inkKnob.value) }
+    render()
+  })
+  for (const [knob, key] of [[cellKnob, 'cell'], [contrastKnob, 'contrast']] as const) {
+    knob.addEventListener('input', () => {
+      const f = state.frames[selected]
+      if (f)
+        f.look = { ...screenOf(f), [key]: Number(knob.value) }
+      render()
+    })
+  }
+
   xKnob.addEventListener('input', () => {
     state.framesX = Number(xKnob.value)
     render()
@@ -318,6 +463,8 @@ if (root) {
   })
 
   render(false)
+  // a cover mounted after this script gets the saved work as soon as it is ready
+  document.addEventListener('spot-hero:ready', () => render(false))
 }
 </script>
 
@@ -381,6 +528,7 @@ if (root) {
     color: var(--paper);
     font-family: var(--mono);
     font-size: 11px;
+    white-space: nowrap;
     pointer-events: none;
   }
   .fe-h {
@@ -445,6 +593,7 @@ if (root) {
   }
   .fe-pick { width: 100%; letter-spacing: 0.04em; text-transform: none; }
   .fe-btn:hover,
+  .fe-btn.is-on,
   .fe-pick:hover,
   .fe-pick.is-on {
     border-color: var(--ink);
@@ -466,6 +615,38 @@ if (root) {
     color: var(--ink-2);
   }
   .fe-row input { width: 100%; accent-color: var(--ink); }
+  .fe-screen {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .fe-screen[hidden] { display: none; }
+  .fe-tones {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .fe-tone,
+  .fe-pickc {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid var(--line);
+    outline-offset: 2px;
+    cursor: pointer;
+  }
+  .fe-pickc { background: var(--paper); }
+  .fe-other {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-left: 6px;
+  }
+  .fe-tone:hover,
+  .fe-pickc:hover { border-color: var(--ink); }
+  .fe-tone.is-on,
+  .fe-pickc.is-on { outline: 2px solid var(--ink); }
   .fe-out {
     margin: 0 0 8px;
     padding: 8px;

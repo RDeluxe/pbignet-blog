@@ -84,6 +84,11 @@ const coverLayout = z.object({
     y: z.number().min(0).max(100),
     w: z.number().positive().max(100),
     h: z.number().positive().max(100),
+    /** `colour`: the raw image; an object: the frame's own screen. Without it, the cover's */
+    look: z.union([
+      z.literal('colour'),
+      z.object({ ink: rgb.optional(), cell: z.number().optional(), contrast: z.number().optional() }),
+    ]).optional(),
   })).optional(),
   /** where the image's rectangle sits across the cover, 0 left … 1 right */
   framesX: z.number().min(0).max(1).optional(),
