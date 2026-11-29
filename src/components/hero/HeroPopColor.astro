@@ -566,11 +566,11 @@ document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
   .post-hero[data-framed] .ph-vcap,
   .post-hero[data-framed] .ph-cue { color: var(--cover-ink-dark); }
   .post-hero[data-framed] .ph-sub .sm { color: var(--ink-3); }
-  /* the title keeps to the paper left of the image, and scales down to keep to it: at its full
-     size it would run to six lines in a third of the cover */
+  /* the title keeps to the paper left of the image by wrapping in it; its size is its own
+     setting only (titleScale), never the room: the image's place must not make it jump */
   .post-hero[data-framed] .ph-word {
     max-width: min(60%, var(--phTitleRoom, 60%));
-    font-size: min(calc(var(--fs-cover) * var(--phTitleScale, 1)), calc(var(--phTitleRoom, 1000px) * 0.205));
+    font-size: calc(var(--fs-cover) * var(--phTitleScale, 1));
   }
 
   /* Narrow, a framed cover stacks: the title across the column, then the image's rectangle
