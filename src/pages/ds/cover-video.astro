@@ -1,0 +1,63 @@
+---
+/**
+ * Preview of HeroVideoDither, the screened video cover, on Pierrick's Google Flow loop
+ * (a 9:16 video): the video seen through frames only, on the page's paper, then the still
+ * it shows before the video plays and in reduced motion. The panel drives both; the frames
+ * are drawn in the editor of `/ds/cover-frames`. The loop lives in `public/ds/`, dropped
+ * from the production build like this page.
+ */
+import type { CoverFrame, SpotRecipe } from '../../components/hero/HeroPopColor.astro'
+import { coverFrames, gainesFlow } from '../../components/ds/cover-frames-demo'
+import VideoTweaks from '../../components/ds/VideoTweaks.astro'
+import HeroPopColor from '../../components/hero/HeroPopColor.astro'
+import HeroVideoDither from '../../components/hero/HeroVideoDither.astro'
+import Section from '../../components/primitives/Section.astro'
+import MonoLabel from '../../components/print/MonoLabel.astro'
+import BaseLayout from '../../layouts/BaseLayout.astro'
+
+const { video, photo, title, framesX } = gainesFlow
+const frames: CoverFrame[] = coverFrames
+const recipe: SpotRecipe = gainesFlow.recipe
+---
+
+<BaseLayout title="HeroVideoDither, exhale DS" noindex>
+  <Section as="header" rhythm="none">
+    <MonoLabel>DS · Cover · HeroVideoDither</MonoLabel>
+  </Section>
+
+  <HeroVideoDither
+    video={video}
+    photo={photo}
+    title={title}
+    titleInk="dark"
+    frames={frames}
+    framesX={framesX}
+    method="La boucle Flow des gaines, vue par trois cadres"
+    spot={recipe}
+  />
+
+  <Section>
+    <MonoLabel tone="quiet">
+      La cover qui joue : la vidéo tramée image par image, vue par ses seuls cadres. Elle ne se charge qu’une fois à l’écran.
+    </MonoLabel>
+  </Section>
+
+  <HeroPopColor
+    photo={photo}
+    title={title}
+    titleInk="dark"
+    frames={frames}
+    framesX={framesX}
+    method="L’image fixe, première image de la boucle"
+    cue={false}
+    spot={{ ...recipe, pop: false }}
+  />
+
+  <Section>
+    <MonoLabel tone="quiet">
+      La version fixe : ce qu’on voit avant que la vidéo joue, et toujours sans animation.
+    </MonoLabel>
+  </Section>
+
+  <VideoTweaks recipe={recipe} />
+</BaseLayout>

@@ -1,0 +1,92 @@
+---
+/**
+ * The cover tool, on one page: choose the hero's type, set it, place its title, copy the
+ * recipe. Each type is its own page, on Pierrick's Google Flow loop of the conduits:
+ * - `/ds/cover-frames/` the video seen through frames (his recipe of 29/11), the default;
+ * - `image` the still seen through the same frames;
+ * - `video` the whole video, screened;
+ * - `pop-color` the still, full bleed, one colour kept.
+ * A framed type has the frame editor (FrameEditor) above its cover; the panel (SpotTweaks,
+ * key T) sets the screen and the title, and its recipe is the post's whole `cover:` block.
+ */
+import type { CoverFrame, SpotRecipe } from '../../../components/hero/HeroPopColor.astro'
+import { coverFrames, gainesFlow } from '../../../components/ds/cover-frames-demo'
+import FrameEditor from '../../../components/ds/FrameEditor.astro'
+import HeroTypeSwitch from '../../../components/ds/HeroTypeSwitch.astro'
+import SpotTweaks from '../../../components/ds/SpotTweaks.astro'
+import HeroPopColor from '../../../components/hero/HeroPopColor.astro'
+import HeroVideoDither from '../../../components/hero/HeroVideoDither.astro'
+import Section from '../../../components/primitives/Section.astro'
+import MonoLabel from '../../../components/print/MonoLabel.astro'
+import BaseLayout from '../../../layouts/BaseLayout.astro'
+
+export function getStaticPaths() {
+  // getStaticPaths runs alone, before the page: the list lives in it, and goes to each page
+  const types = [
+    { hero: undefined, label: 'Vidéo en cadres' },
+    { hero: 'image', label: 'Image en cadres' },
+    { hero: 'video', label: 'Vidéo pleine' },
+    { hero: 'pop-color', label: 'Pop color' },
+  ]
+  const href = (h?: string) => `/ds/cover-frames/${h ? `${h}/` : ''}`
+  const links = types.map(t => ({ href: href(t.hero), label: t.label }))
+  return types.map(t => ({ params: { hero: t.hero }, props: { links, current: href(t.hero) } }))
+}
+
+const { hero } = Astro.params as { hero?: 'image' | 'video' | 'pop-color' }
+const { links, current } = Astro.props as { links: { href: string, label: string }[], current: string }
+
+const { video, photo, title, framesX } = gainesFlow
+const recipe: SpotRecipe = gainesFlow.recipe
+const framed = hero === undefined || hero === 'image'
+const isVideo = hero === undefined || hero === 'video'
+const frames: CoverFrame[] | undefined = framed ? coverFrames : undefined
+// a still keeps the screen of the video; pop-color starts from the engine's own colour
+const { fps: _fps, speed: _speed, ...still } = recipe
+const cover = {
+  kind: isVideo ? 'video-dither' : 'pop-color',
+  src: photo.src,
+  alt: photo.alt,
+  ...(isVideo && { video }),
+} as const
+---
+
+<BaseLayout title="Outil de cover, exhale DS" noindex>
+  <Section as="header" rhythm="none">
+    <MonoLabel>DS · Cover · Outil</MonoLabel>
+    <MonoLabel tone="quiet">
+      Touche T : le panneau. On y choisit le type de hero, puis ses cadres, sa trame et son titre ; la cover suit en direct, « Copy recipe » donne le bloc cover de l’article.
+    </MonoLabel>
+  </Section>
+
+  {framed && <FrameEditor photo={photo.src} video={isVideo ? video : undefined} frames={coverFrames} cell={recipe.cell} contrast={recipe.contrast} />}
+
+  {isVideo
+    ? (
+        <HeroVideoDither
+          video={video}
+          photo={photo}
+          title={title}
+          titleInk="dark"
+          frames={frames}
+          framesX={framesX}
+          cue={false}
+          spot={recipe}
+        />
+      )
+    : (
+        <HeroPopColor
+          photo={photo}
+          title={title}
+          titleInk="dark"
+          frames={frames}
+          framesX={framesX}
+          cue={false}
+          spot={framed ? { ...still, pop: false } : still}
+        />
+      )}
+
+  <SpotTweaks cover={cover}>
+    <HeroTypeSwitch slot="type" types={links} current={current} />
+  </SpotTweaks>
+</BaseLayout>

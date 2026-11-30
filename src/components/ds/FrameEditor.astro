@@ -1,0 +1,814 @@
+---
+import type { FileWidths } from '../../lib/cover-widths'
+/**
+ * FrameEditor — the editor of a framed cover's windows, for `/ds/cover-frames`.
+ *
+ * A designer's tool, `/ds/*` pages only, on the model of the zone editor of SpotTweaks:
+ * the image's whole rectangle (the video playing as is, the still before it), in which one
+ * draws, moves, resizes and deletes square and rectangular frames. Only these frames are
+ * seen in the cover; the cover on the page follows each change (`hero.setFrames`,
+ * `hero.setFramesX`). The recipe is the cover tool's (SpotTweaks), which hears the cover's
+ * frames and writes them, in percent of the image, into the whole `cover:` block.
+ *
+ * Drawing: drag on the image to draw a frame, drag a frame to move it, drag a corner to
+ * resize it, Delete removes the selected one, the arrows nudge it (Shift: by 2%). A frame's
+ * edges and middle catch on the image's and the other frames', a guide showing the line
+ * (Alt: free). The work
+ * persists in localStorage; « Revenir à la page » drops it for the frames the page gives.
+ *
+ * Each frame carries its look, set on the selected one: the cover's screen, a screen of its
+ * own (tone, cell, contrast), or the image in colour. The tones are the blog's inks.
+ */
+import type { CoverFrame } from '../hero/HeroPopColor.astro'
+import { imageRatio } from '../../lib/image-ratio'
+
+interface Props {
+  /** the still, and the video if the cover has one: what the frames are cut in */
+  photo: string
+  video?: string
+  /** the frames the page mounts: the editor starts there */
+  frames: CoverFrame[]
+  framesX?: number
+  framesY?: number
+  /** the cover's own screen: where a frame's screen starts, and the step of its cell */
+  cell?: number
+  contrast?: number
+  /** where the work persists; by default the image's, the post's on a post's cover tool */
+  storageKey?: string
+  /** the post's own setting of each width (cover tool): a width's frames start there */
+  widths?: FileWidths
+}
+
+const { photo, video, frames, framesX = 0.5, framesY = 0.5, cell = 3, contrast = 1, storageKey = `exhale.cover-frames.${photo}`, widths = {} } = Astro.props
+const ratio = imageRatio(photo) ?? 9 / 16
+const start = { frames, framesX, framesY }
+
+/** the tones a frame's screen can take: the cover's ink, then the blog's inks (tokens) */
+const tones = [
+  { label: 'Encre de la cover', rgb: '', css: 'var(--ink)' },
+  { label: 'Olive', rgb: '61,73,29', css: 'var(--olive)' },
+  { label: 'Sépia', rgb: '154,120,56', css: 'var(--sepia)' },
+  { label: 'Rouge riso', rgb: '212,74,44', css: 'var(--riso-red)' },
+]
+---
+
+<div
+  class="fe"
+  data-start={JSON.stringify(start)}
+  data-key={storageKey}
+  data-widths={JSON.stringify(widths)}
+  data-cell={cell}
+  data-contrast={contrast}
+  style={`--fe-ratio: ${ratio}`}
+>
+  <div class="fe-board" aria-label="L’image : dessine des cadres en glissant">
+    {video
+      ? <video class="fe-media" src={video} poster={photo} muted loop playsinline autoplay aria-hidden="true"></video>
+      : <img class="fe-media" src={photo} alt="" />}
+    <svg class="fe-veil" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <mask id="fe-veil-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <rect x="0" y="0" width="100" height="100" fill="white"></rect>
+          <g class="fe-holes"></g>
+        </mask>
+      </defs>
+      <rect x="0" y="0" width="100" height="100" class="fe-veil-fill" mask="url(#fe-veil-mask)"></rect>
+    </svg>
+    <div class="fe-rects"></div>
+    <div class="fe-guides" aria-hidden="true"></div>
+  </div>
+
+  <aside class="fe-side" aria-label="Les cadres">
+    <div class="fe-sec">Cadres</div>
+    <p class="fe-help">Glisse sur l’image pour dessiner un cadre. Glisse un cadre pour le déplacer, un coin pour le redimensionner : ses bords s’aimantent à ceux de l’image et des autres cadres (Alt : libre). Suppr l’efface, les flèches le poussent.</p>
+    <ol class="fe-list"></ol>
+    <div class="fe-actions">
+      <button class="fe-btn" type="button" data-act="delete">Supprimer</button>
+      <button class="fe-btn" type="button" data-act="clear">Tout effacer</button>
+      <button class="fe-btn" type="button" data-act="reset">Revenir à la page</button>
+    </div>
+
+    <div class="fe-sec">Traitement du cadre <output data-out="sel"></output></div>
+    <p class="fe-help" data-look-empty>Choisis un cadre pour régler son traitement.</p>
+    <div data-look hidden>
+      <div class="fe-actions">
+        <button class="fe-btn" type="button" data-mode="cover">Trame de la cover</button>
+        <button class="fe-btn" type="button" data-mode="screen">Sa trame</button>
+        <button class="fe-btn" type="button" data-mode="colour">Couleur</button>
+      </div>
+      <div class="fe-screen" data-screen hidden>
+        <span class="fe-lbl">Ton</span>
+        <div class="fe-tones">
+          {tones.map(t => (
+            <button class="fe-tone" type="button" data-tone={t.rgb} title={t.label} aria-label={t.label} style={`background: ${t.css}`}></button>
+          ))}
+          <label class="fe-other">
+            <input class="fe-pickc" type="color" data-knob="ink" value="#1b1a16" />
+            <span class="fe-lbl">Autre</span>
+          </label>
+        </div>
+        <label class="fe-row">
+          <span class="fe-lbl">Cellule <output data-out="cell">{cell}</output></span>
+          <input class="tw-range" type="range" data-knob="cell" min={cell} max={cell * 6} step={cell} value={cell} />
+        </label>
+        <label class="fe-row">
+          <span class="fe-lbl">Contraste <output data-out="contrast">{contrast}</output></span>
+          <input class="tw-range" type="range" data-knob="contrast" min="0.5" max="3" step="0.05" value={contrast} />
+        </label>
+      </div>
+    </div>
+
+    <div class="fe-sec">Place de l’image dans la cover</div>
+    <label class="fe-row">
+      <span class="fe-lbl">Gauche … droite <output data-out="framesX">{framesX}</output></span>
+      <input class="tw-range" type="range" data-knob="framesX" min="0" max="1" step="0.01" value={framesX} list="fe-steps" />
+    </label>
+    <label class="fe-row">
+      <span class="fe-lbl">Haut … bas <output data-out="framesY">{framesY}</output></span>
+      <input class="tw-range" type="range" data-knob="framesY" min="0" max="1" step="0.01" value={framesY} list="fe-steps" />
+    </label>
+    <datalist id="fe-steps">
+      {[0, 0.25, 0.5, 0.75, 1].map(v => <option value={v}></option>)}
+    </datalist>
+
+  </aside>
+</div>
+
+<script>
+import type { FileWidths, Width } from '../../lib/cover-widths'
+import type { CoverFrame } from '../hero/HeroPopColor.astro'
+import { viewWidth, WIDTH_EVENT, widthKey, WORK_EVENT, workAt } from '../../lib/cover-widths'
+import { hasLook } from '../../lib/frame-looks'
+
+type FramedHero = HTMLElement & { setFrames?: (f: CoverFrame[]) => void, setFramesX?: (x: number) => void, setFramesY?: (y: number) => void }
+interface State { frames: CoverFrame[], framesX: number, framesY?: number }
+
+const SVG = 'http://www.w3.org/2000/svg'
+const MIN = 2 // a frame is never smaller than 2% of the image, on either side
+const round = (v: number) => Math.round(v * 10) / 10
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+/** the image's place catches on these steps, when this near */
+const PLACE_STEPS = [0, 0.25, 0.5, 0.75, 1]
+const PLACE_CATCH = 0.03
+/** how near, in pixels of the board, a frame's edge catches on a line */
+const SNAP_PX = 6
+
+const root = document.querySelector<HTMLElement>('.fe')
+if (root) {
+  const start = JSON.parse(root.dataset.start ?? '{}') as State
+  const base = root.dataset.key!
+  const file = JSON.parse(root.dataset.widths ?? '{}') as FileWidths
+  // the width being set: the strip's (cover:width), or the one this page is a view of
+  const view = viewWidth()
+  let width: Width = view ?? '1440'
+  let key = widthKey(base, width)
+  const board = root.querySelector<HTMLElement>('.fe-board')!
+  const layer = root.querySelector<HTMLElement>('.fe-rects')!
+  const guides = root.querySelector<HTMLElement>('.fe-guides')!
+  const holes = root.querySelector<SVGGElement>('.fe-holes')!
+  // the frames' settings: in the cover tool's panel when it has a place for them (#tw-frames)
+  const side = root.querySelector<HTMLElement>('.fe-side')!
+  const list = root.querySelector<HTMLOListElement>('.fe-list')!
+  const xKnob = root.querySelector<HTMLInputElement>('[data-knob="framesX"]')!
+  const yKnob = root.querySelector<HTMLInputElement>('[data-knob="framesY"]')!
+  // the editor's video never makes a sound, whatever its file carries
+  root.querySelectorAll('video').forEach((v) => {
+    v.muted = true
+    v.volume = 0
+  })
+  const lookBox = root.querySelector<HTMLElement>('[data-look]')!
+  const lookEmpty = root.querySelector<HTMLElement>('[data-look-empty]')!
+  const screenBox = root.querySelector<HTMLElement>('[data-screen]')!
+  const inkKnob = root.querySelector<HTMLInputElement>('[data-knob="ink"]')!
+  const cellKnob = root.querySelector<HTMLInputElement>('[data-knob="cell"]')!
+  const contrastKnob = root.querySelector<HTMLInputElement>('[data-knob="contrast"]')!
+  const baseCell = Number(root.dataset.cell)
+  const baseContrast = Number(root.dataset.contrast)
+  // elements made here take the component's scoping attribute, or its styles would miss them
+  const scope = [...root.attributes].find(a => a.name.startsWith('data-astro-cid'))?.name
+
+  const parse = (raw: string): State | null => {
+    try {
+      const saved = JSON.parse(raw) as State | null
+      return saved && Array.isArray(saved.frames) ? saved : null
+    }
+    catch {
+      return null
+    }
+  }
+  /** 1440's work is the tool's own; a width's is its own, the one above's, or the file's over it */
+  const top = (): State => parse(localStorage.getItem(base) ?? '') ?? structuredClone(start)
+  const load = (): State => structuredClone(workAt(width, base, file, top, parse, (above, own) => ({
+    frames: own.frames ?? above.frames,
+    framesX: own.framesX ?? above.framesX,
+    framesY: own.framesY ?? above.framesY,
+  })))
+  let state = load()
+  let selected = -1
+
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string): HTMLElementTagNameMap[K] => {
+    const e = document.createElement(tag)
+    e.className = cls
+    if (scope)
+      e.setAttribute(scope, '')
+    return e
+  }
+
+  /* a frame's look: the cover's screen, its own, or the image in colour */
+  type Mode = 'cover' | 'screen' | 'colour'
+  const modeOf = (f: CoverFrame): Mode => f.look === 'colour' ? 'colour' : f.look ? 'screen' : 'cover'
+  const screenOf = (f: CoverFrame) => (typeof f.look === 'object' ? f.look : {})
+  const hex = (c: number[]) => `#${c.map(v => v.toString(16).padStart(2, '0')).join('')}`
+  const rgbOf = (h: string): [number, number, number] => [1, 3, 5].map(i => Number.parseInt(h.slice(i, i + 2), 16)) as [number, number, number]
+
+  const lookLabel = (f: CoverFrame) => !hasLook(f) ? '' : f.look === 'colour' ? ' · couleur' : ' · sa trame'
+
+  /* the selected frame's look, in the side panel */
+  function syncLook(): void {
+    const f = state.frames[selected]
+    lookBox.hidden = !f
+    lookEmpty.hidden = Boolean(f)
+    side.querySelector('[data-out="sel"]')!.textContent = f ? String(selected + 1) : ''
+    if (!f)
+      return
+    const mode = modeOf(f)
+    side.querySelectorAll<HTMLElement>('[data-mode]').forEach(b => b.classList.toggle('is-on', b.dataset.mode === mode))
+    screenBox.hidden = mode !== 'screen'
+    const sc = screenOf(f)
+    const tone = sc.ink?.join(',') ?? ''
+    const known = [...side.querySelectorAll<HTMLElement>('[data-tone]')].some(b => b.dataset.tone === tone)
+    side.querySelectorAll<HTMLElement>('[data-tone]').forEach(b => b.classList.toggle('is-on', b.dataset.tone === tone))
+    // the picker shows a tone only when it is the frame's own, not one of the swatches
+    inkKnob.classList.toggle('is-on', !known)
+    inkKnob.value = !known && sc.ink ? hex(sc.ink) : '#ffffff'
+    cellKnob.value = String(sc.cell ?? baseCell)
+    contrastKnob.value = String(sc.contrast ?? baseContrast)
+    side.querySelector('[data-out="cell"]')!.textContent = cellKnob.value
+    side.querySelector('[data-out="contrast"]')!.textContent = contrastKnob.value
+  }
+
+  /* everything follows the state: the board, the list and the covers */
+  function render(save = true): void {
+    layer.replaceChildren(...state.frames.map((f, i) => {
+      const r = el('div', 'fe-rect')
+      r.dataset.i = String(i)
+      r.style.cssText = `left: ${f.x}%; top: ${f.y}%; width: ${f.w}%; height: ${f.h}%`
+      if (i === selected)
+        r.classList.add('is-on')
+      const n = el('span', 'fe-n')
+      n.textContent = `${i + 1}${lookLabel(f)}`
+      r.append(n)
+      for (const c of ['nw', 'ne', 'sw', 'se']) {
+        const h = el('span', 'fe-h')
+        h.dataset.corner = c
+        r.append(h)
+      }
+      return r
+    }))
+    holes.replaceChildren(...state.frames.map((f) => {
+      const r = document.createElementNS(SVG, 'rect')
+      r.setAttribute('x', String(f.x))
+      r.setAttribute('y', String(f.y))
+      r.setAttribute('width', String(f.w))
+      r.setAttribute('height', String(f.h))
+      r.setAttribute('fill', 'black')
+      return r
+    }))
+    list.replaceChildren(...state.frames.map((f, i) => {
+      const li = el('li', 'fe-item')
+      const b = el('button', 'fe-pick')
+      b.type = 'button'
+      b.dataset.i = String(i)
+      b.textContent = `${i + 1} · x ${f.x} y ${f.y} · ${f.w} × ${f.h}${lookLabel(f)}`
+      if (i === selected)
+        b.classList.add('is-on')
+      li.append(b)
+      return li
+    }))
+    syncLook()
+    xKnob.value = String(state.framesX)
+    side.querySelector('[data-out="framesX"]')!.textContent = String(state.framesX)
+    yKnob.value = String(state.framesY ?? 0.5)
+    side.querySelector('[data-out="framesY"]')!.textContent = String(state.framesY ?? 0.5)
+    document.querySelectorAll<FramedHero>('.post-hero[data-framed]').forEach((hero) => {
+      hero.setFrames?.(state.frames)
+      hero.setFramesX?.(state.framesX)
+      hero.setFramesY?.(state.framesY ?? 0.5)
+    })
+    if (save) {
+      localStorage.setItem(key, JSON.stringify(state))
+      document.dispatchEvent(new CustomEvent(WORK_EVENT, { detail: { w: width } }))
+    }
+  }
+
+  /* the pointer, in percent of the image */
+  const at = (e: PointerEvent): [number, number] => {
+    const b = board.getBoundingClientRect()
+    return [clamp((e.clientX - b.left) / b.width * 100, 0, 100), clamp((e.clientY - b.top) / b.height * 100, 0, 100)]
+  }
+
+  type Drag
+    = | { kind: 'draw', x0: number, y0: number }
+      | { kind: 'move', i: number, dx: number, dy: number }
+      | { kind: 'size', i: number, ax: number, ay: number }
+  let drag: Drag | null = null
+
+  /** the frame spanned by two corners, kept inside the image */
+  const span = (ax: number, ay: number, bx: number, by: number): CoverFrame => ({
+    x: round(Math.min(ax, bx)),
+    y: round(Math.min(ay, by)),
+    w: round(Math.abs(bx - ax)),
+    h: round(Math.abs(by - ay)),
+  })
+
+  board.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0)
+      return
+    e.preventDefault()
+    board.setPointerCapture(e.pointerId)
+    const [px, py] = at(e)
+    const target = e.target as HTMLElement
+    const rect = target.closest<HTMLElement>('.fe-rect')
+    if (rect) {
+      const i = Number(rect.dataset.i)
+      const f = state.frames[i]
+      selected = i
+      const corner = target.dataset.corner
+      if (corner) {
+        // resize: the opposite corner stays put
+        drag = { kind: 'size', i, ax: corner.includes('w') ? f.x + f.w : f.x, ay: corner.includes('n') ? f.y + f.h : f.y }
+      }
+      else {
+        drag = { kind: 'move', i, dx: px - f.x, dy: py - f.y }
+      }
+    }
+    else {
+      state.frames.push({ x: round(px), y: round(py), w: 0, h: 0 })
+      selected = state.frames.length - 1
+      drag = { kind: 'draw', x0: px, y0: py }
+    }
+    render(false)
+  })
+
+  /* the lines a frame catches on: the image's edges and middle, the other frames' too */
+  const linesBut = (skip: number): { x: number[], y: number[] } => {
+    const x = [0, 50, 100]
+    const y = [0, 50, 100]
+    state.frames.forEach((f, i) => {
+      if (i === skip)
+        return
+      x.push(f.x, f.x + f.w / 2, f.x + f.w)
+      y.push(f.y, f.y + f.h / 2, f.y + f.h)
+    })
+    return { x, y }
+  }
+  /** the shift bringing the nearest of these edges onto a line, if within the catch */
+  const catchOn = (edges: number[], lines: number[], within: number): { d: number, at?: number } => {
+    let best: { d: number, at?: number } = { d: 0 }
+    let gap = within
+    for (const e of edges) {
+      for (const l of lines) {
+        if (Math.abs(l - e) <= gap) {
+          gap = Math.abs(l - e)
+          best = { d: l - e, at: l }
+        }
+      }
+    }
+    return best
+  }
+  const showGuides = (gx?: number, gy?: number): void => {
+    guides.replaceChildren(...[gx != null && ['x', gx], gy != null && ['y', gy]].filter(Boolean).map(([axis, v]) => {
+      const g = el('span', `fe-guide fe-guide-${axis}`)
+      g.style.setProperty(axis === 'x' ? 'left' : 'top', `${v}%`)
+      return g
+    }))
+  }
+
+  board.addEventListener('pointermove', (e) => {
+    if (!drag)
+      return
+    let [px, py] = at(e)
+    const b = board.getBoundingClientRect()
+    const wx = e.altKey ? -1 : SNAP_PX / b.width * 100
+    const wy = e.altKey ? -1 : SNAP_PX / b.height * 100
+    const lines = linesBut(drag.kind === 'draw' ? selected : drag.i)
+    if (drag.kind === 'move') {
+      const f = state.frames[drag.i]
+      const x = clamp(px - drag.dx, 0, 100 - f.w)
+      const y = clamp(py - drag.dy, 0, 100 - f.h)
+      const cx = catchOn([x, x + f.w / 2, x + f.w], lines.x, wx)
+      const cy = catchOn([y, y + f.h / 2, y + f.h], lines.y, wy)
+      f.x = round(clamp(x + cx.d, 0, 100 - f.w))
+      f.y = round(clamp(y + cy.d, 0, 100 - f.h))
+      showGuides(cx.at, cy.at)
+    }
+    else {
+      // drawing or resizing: the corner being dragged catches
+      const cx = catchOn([px], lines.x, wx)
+      const cy = catchOn([py], lines.y, wy)
+      px += cx.d
+      py += cy.d
+      showGuides(cx.at, cy.at)
+      if (drag.kind === 'draw')
+        state.frames[selected] = span(drag.x0, drag.y0, px, py)
+      else
+        state.frames[drag.i] = span(drag.ax, drag.ay, px, py)
+    }
+    render(false)
+  })
+
+  const end = (): void => {
+    if (!drag)
+      return
+    // a click without a drag draws nothing; a frame drawn too small is dropped
+    const f = state.frames[selected]
+    if (f && (f.w < MIN || f.h < MIN)) {
+      if (drag.kind === 'draw') {
+        state.frames.splice(selected, 1)
+        selected = -1
+      }
+      else {
+        f.w = Math.max(f.w, MIN)
+        f.h = Math.max(f.h, MIN)
+      }
+    }
+    drag = null
+    showGuides()
+    render()
+  }
+  board.addEventListener('pointerup', end)
+  board.addEventListener('pointercancel', end)
+
+  list.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('.fe-pick')
+    if (b) {
+      selected = Number(b.dataset.i)
+      render(false)
+    }
+  })
+
+  function remove(): void {
+    if (selected < 0)
+      return
+    state.frames.splice(selected, 1)
+    selected = -1
+    render()
+  }
+
+  side.addEventListener('click', (e) => {
+    const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act
+    if (act === 'delete') {
+      remove()
+    }
+    else if (act === 'clear') {
+      state.frames = []
+      selected = -1
+      render()
+    }
+    else if (act === 'reset') {
+      // back to the page: a width's work goes, and the width is the file's again
+      localStorage.removeItem(key)
+      state = load()
+      selected = -1
+      render(false)
+      document.dispatchEvent(new CustomEvent(WORK_EVENT, { detail: { w: width } }))
+    }
+  })
+
+  /* the look of the selected frame */
+  side.addEventListener('click', (e) => {
+    const f = state.frames[selected]
+    const t = e.target as HTMLElement
+    const mode = t.closest<HTMLElement>('[data-mode]')?.dataset.mode as Mode | undefined
+    const tone = t.closest<HTMLElement>('[data-tone]')?.dataset.tone
+    if (!f || (mode == null && tone == null))
+      return
+    if (mode === 'colour')
+      f.look = 'colour'
+    else if (mode === 'cover')
+      delete f.look
+    else if (mode === 'screen' && modeOf(f) !== 'screen')
+      f.look = {}
+    if (tone != null) {
+      const sc = screenOf(f)
+      if (tone)
+        sc.ink = tone.split(',').map(Number) as [number, number, number]
+      else
+        delete sc.ink
+      f.look = sc
+    }
+    render()
+  })
+  inkKnob.addEventListener('input', () => {
+    const f = state.frames[selected]
+    if (f)
+      f.look = { ...screenOf(f), ink: rgbOf(inkKnob.value) }
+    render()
+  })
+  for (const [knob, key] of [[cellKnob, 'cell'], [contrastKnob, 'contrast']] as const) {
+    knob.addEventListener('input', () => {
+      const f = state.frames[selected]
+      if (f)
+        f.look = { ...screenOf(f), [key]: Number(knob.value) }
+      render()
+    })
+  }
+
+  /* the image's place goes by steps: it catches on 0, ¼, ½, ¾ and 1 when near (Alt: free) */
+  let alt = false
+  document.addEventListener('keydown', e => alt = e.altKey)
+  document.addEventListener('keyup', e => alt = e.altKey)
+  const notch = (v: number): number => {
+    const near = PLACE_STEPS.find(s => Math.abs(s - v) <= PLACE_CATCH)
+    return alt || near == null ? v : near
+  }
+  xKnob.addEventListener('input', () => {
+    state.framesX = notch(Number(xKnob.value))
+    render()
+  })
+  yKnob.addEventListener('input', () => {
+    state.framesY = notch(Number(yKnob.value))
+    render()
+  })
+
+  document.addEventListener('keydown', (e) => {
+    if (selected < 0 || (e.target as HTMLElement).closest('input, textarea'))
+      return
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault()
+      remove()
+      return
+    }
+    const step = e.shiftKey ? 2 : 0.5
+    const move: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }
+    const d = move[e.key]
+    if (!d)
+      return
+    e.preventDefault()
+    const f = state.frames[selected]
+    f.x = round(clamp(f.x + d[0], 0, 100 - f.w))
+    f.y = round(clamp(f.y + d[1], 0, 100 - f.h))
+    render()
+  })
+
+  // the cover tool's panel takes the settings; the board alone stays on the page
+  const dock = document.getElementById('tw-frames')
+  if (dock) {
+    dock.append(side)
+    root.toggleAttribute('data-docked', true)
+    side.toggleAttribute('data-docked', true)
+  }
+
+  // a view of one width (the strip's frames) shows its cover only: the board is the tool's
+  if (view)
+    root.hidden = true
+
+  render(false)
+  // the strip's views are other windows: they follow the frames drawn in this one
+  window.addEventListener('storage', (e) => {
+    if (e.key !== base && !e.key?.startsWith(`${base}.w.`))
+      return
+    state = load()
+    selected = -1
+    render(false)
+  })
+  // the strip chose another width: its frames, on the board and in the cover
+  document.addEventListener(WIDTH_EVENT, (e) => {
+    width = (e as CustomEvent<{ w: Width }>).detail.w
+    key = widthKey(base, width)
+    state = load()
+    selected = -1
+    render(false)
+  })
+  // a cover mounted after this script gets the saved work as soon as it is ready
+  document.addEventListener('spot-hero:ready', () => render(false))
+}
+</script>
+
+<style>
+  /* A designer's tool: zero radius, no shadow. Internal values are literals (one
+     component, PIPELINE §4.7), as in SpotTweaks. */
+  .fe[hidden] {
+    display: none;
+  }
+  .fe {
+    --fe-h: min(78vh, 760px);
+
+    display: grid;
+    grid-template-columns: auto 300px;
+    gap: 32px;
+    align-items: start;
+    justify-content: center;
+    padding: 24px var(--gutter);
+    font-family: var(--sans);
+    color: var(--ink);
+  }
+  .fe[data-docked] { grid-template-columns: auto; }
+  /* docked in the panel, the panel is its frame */
+  .fe-side[data-docked] {
+    padding: 0;
+    border: 0;
+    background: none;
+    margin-bottom: 24px;
+  }
+  /* there, its type and its help take the panel's measure (SpotTweaks .tw-row .lbl, .tw-seg) */
+  .fe-side[data-docked] .fe-btn,
+  .fe-side[data-docked] .fe-lbl {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    color: var(--ink-3);
+  }
+  .fe-side[data-docked] .fe-btn { padding: 7px 8px; }
+  .fe-side[data-docked] .fe-btn:hover,
+  .fe-side[data-docked] .fe-btn.is-on { color: var(--ink); }
+  .fe-side[data-docked] .fe-lbl output {
+    font-size: var(--fs-data);
+    letter-spacing: 0.04em;
+    color: var(--ink);
+  }
+  .fe-side[data-docked] .fe-help {
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+  .fe-board {
+    position: relative;
+    width: min(calc(var(--fe-h) * var(--fe-ratio)), calc(100vw - 2 * var(--gutter)));
+    aspect-ratio: var(--fe-ratio);
+    border: 1px solid var(--ink);
+    cursor: crosshair;
+    touch-action: none;
+    user-select: none;
+  }
+  .fe-media {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+  }
+  /* what the cover will not show, veiled in paper */
+  .fe-veil {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .fe-veil-fill { fill: var(--paper); fill-opacity: 0.72; }
+  .fe-rects {
+    position: absolute;
+    inset: 0;
+  }
+  /* the line a frame caught on, while dragging: across the whole image */
+  .fe-guides {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .fe-guide {
+    position: absolute;
+    background: var(--riso-red);
+  }
+  .fe-guide-x { top: 0; bottom: 0; width: 1px; margin-left: -0.5px; }
+  .fe-guide-y { left: 0; right: 0; height: 1px; margin-top: -0.5px; }
+  .fe-rect {
+    position: absolute;
+    outline: 1px solid var(--ink);
+    cursor: move;
+  }
+  .fe-rect.is-on { outline: 2px solid var(--ink); }
+  .fe-n {
+    position: absolute;
+    top: 0;
+    left: 0;
+    padding: 1px 5px;
+    background: var(--ink);
+    color: var(--paper);
+    font-family: var(--mono);
+    font-size: 11px;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .fe-h {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    background: var(--paper);
+    border: 1px solid var(--ink);
+    display: none;
+  }
+  .fe-rect.is-on .fe-h { display: block; }
+  .fe-h[data-corner='nw'] { top: -6px; left: -6px; cursor: nwse-resize; }
+  .fe-h[data-corner='ne'] { top: -6px; right: -6px; cursor: nesw-resize; }
+  .fe-h[data-corner='sw'] { bottom: -6px; left: -6px; cursor: nesw-resize; }
+  .fe-h[data-corner='se'] { bottom: -6px; right: -6px; cursor: nwse-resize; }
+
+  .fe-side {
+    border: 1px solid var(--ink);
+    padding: 12px 14px 14px;
+    background: var(--paper);
+  }
+  .fe-sec,
+  .fe-btn,
+  .fe-lbl,
+  .fe-pick {
+    font-family: var(--mono);
+    font-size: var(--fs-label);
+    letter-spacing: var(--tr-label);
+    text-transform: uppercase;
+  }
+  .fe-sec {
+    font-size: var(--fs-micro);
+    letter-spacing: var(--tr-micro);
+    color: var(--ink-3);
+    margin: 18px 0 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .fe-sec:first-child { margin-top: 0; }
+  .fe-help {
+    margin: 0 0 10px;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+  .fe-list {
+    list-style: none;
+    margin: 0 0 10px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .fe-btn,
+  .fe-pick {
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--ink);
+    padding: 4px 8px;
+    cursor: pointer;
+    text-align: left;
+  }
+  .fe-pick { width: 100%; letter-spacing: 0.04em; text-transform: none; }
+  .fe-btn:hover,
+  .fe-btn.is-on,
+  .fe-pick:hover,
+  .fe-pick.is-on {
+    border-color: var(--ink);
+    background: var(--paper-2);
+  }
+  .fe-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .fe-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .fe-lbl {
+    display: flex;
+    justify-content: space-between;
+    color: var(--ink-2);
+  }
+  .fe-row input { width: 100%; accent-color: var(--ink); }
+  .fe-screen {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .fe-screen[hidden] { display: none; }
+  .fe-tones {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .fe-tone,
+  .fe-pickc {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid var(--line);
+    outline-offset: 2px;
+    cursor: pointer;
+  }
+  .fe-pickc { background: var(--paper); }
+  .fe-other {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-left: 6px;
+  }
+  .fe-tone:hover,
+  .fe-pickc:hover { border-color: var(--ink); }
+  .fe-tone.is-on,
+  .fe-pickc.is-on { outline: 2px solid var(--ink); }
+
+  @media (max-width: 900px) {
+    .fe { grid-template-columns: 1fr; justify-items: center; }
+    .fe-side { width: 100%; }
+  }
+</style>

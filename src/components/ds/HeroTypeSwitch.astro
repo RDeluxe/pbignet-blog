@@ -1,0 +1,65 @@
+---
+/**
+ * The cover tool's choice of hero type, at the head of the Tweaks panel: one link per
+ * type, each its own page (`/ds/cover-frames/<type>`, or `/writing/<slug>/cover/<type>/` on a post), the
+ * current one ink-filled. A type without a link (a video type for a post with no video) is
+ * shown, greyed, with its reason as a title.
+ * Styled as the panel's sections and segmented controls (SpotTweaks `.tw-sec`, `.tw-seg`).
+ * A designer's tool: zero radius, no shadow, literals for its internal values (PIPELINE §4.7).
+ */
+interface Props {
+  types: { href?: string, label: string, why?: string }[]
+  current: string
+}
+const { types, current } = Astro.props
+---
+
+<nav class="hts" aria-label="Type de hero">
+  <div class="hts-lbl">Type de hero</div>
+  <div class="hts-seg">
+    {types.map(t => t.href
+      ? <a href={t.href} aria-current={t.href === current ? 'page' : undefined}>{t.label}</a>
+      : <span aria-disabled="true" title={t.why}>{t.label}</span>)}
+  </div>
+</nav>
+
+<style>
+  .hts { margin: 0 0 24px; }
+  .hts-lbl {
+    font-family: var(--mono);
+    font-size: var(--fs-micro);
+    letter-spacing: var(--tr-micro);
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin: 0 0 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .hts-seg {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .hts a,
+  .hts span {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 6px 8px;
+    border: 1px solid var(--line);
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .hts a:hover { background: var(--paper-2); }
+  .hts span {
+    border-style: dashed;
+    color: var(--ink-3);
+    cursor: not-allowed;
+  }
+  .hts a[aria-current='page'] {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+  }
+</style>

@@ -5,6 +5,8 @@ import ArticleBar from '../../components/article/ArticleBar.astro'
 import ArticleFoot from '../../components/article/ArticleFoot.astro'
 import ArticleHead from '../../components/article/ArticleHead.astro'
 import LangSwitch from '../../components/article/LangSwitch.astro'
+import { COVER_TYPES } from '../../components/ds/cover-types'
+import CoverTool from '../../components/ds/CoverTool.astro'
 import CoverSlot from '../../components/hero/CoverSlot.astro'
 import Masthead from '../../components/Masthead.astro'
 import Prose from '../../components/primitives/Prose.astro'
@@ -17,13 +19,18 @@ import { opensOnText } from '../../lib/posts'
 export const getStaticPaths: GetStaticPaths = async () => {
   // a draft's page exists in `pnpm dev` only: out of the build, so out of the sitemap
   const posts = await getCollection('writing', p => import.meta.env.DEV || !p.data.draft)
-  return posts.map(post => ({
-    params: { slug: post.id },
-    props: { post, translation: posts.find(p => p.id === post.data.translation) },
-  }))
+  return posts.flatMap((post) => {
+    const props = { post, translation: posts.find(p => p.id === post.data.translation) }
+    // the cover tool on the post itself, `/writing/<slug>/cover/[<type>/]`: dev only
+    const tool = import.meta.env.DEV && post.data.cover ? ['', ...COVER_TYPES] : []
+    return [
+      { params: { slug: post.id }, props },
+      ...tool.map(type => ({ params: { slug: `${post.id}/cover${type && `/${type}`}` }, props: { ...props, coverTool: type } })),
+    ]
+  })
 }
 
-const { post, translation } = Astro.props
+const { post, translation, coverTool } = Astro.props as typeof Astro.props & { coverTool?: string }
 const { Content } = await render(post)
 const d = post.data
 
@@ -52,7 +59,9 @@ const stats = [
   <ArticleBar title={d.title} overCover={!!d.cover} lang={d.lang} />
 
   <article lang={d.lang}>
-    {d.cover && <CoverSlot cover={d.cover} fallbackTitle={d.title} />}
+    {d.cover && (coverTool === undefined
+      ? <CoverSlot cover={d.cover} fallbackTitle={d.title} />
+      : <CoverTool cover={d.cover} fallbackTitle={d.title} slug={post.id} translation={translation?.id} type={coverTool} />)}
 
     <ArticleHead
       tag={d.tag}
