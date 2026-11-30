@@ -136,6 +136,8 @@ export default defineMarkdocConfig({
       render: component('./src/components/article/HarnessSchema.astro'),
       attributes: {
         label: { type: String },
+        /** the post's language: the diagram's text follows it (French by default) */
+        lang: { type: String, matches: ['fr', 'en'] },
       },
     },
 

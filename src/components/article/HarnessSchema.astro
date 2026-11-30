@@ -11,10 +11,68 @@
 interface Props {
   /** description du schéma, pour les lecteurs d’écran */
   label?: string
+  /** la langue de l’article : le texte du schéma la suit */
+  lang?: 'fr' | 'en'
 }
-const {
-  label = 'Organigramme : Pierrick au sommet, trois chefs de projet permanents, sous Le blog une zone pointillée avec l\'agent de tâche, le codeur et le relecteur, qui publient sur le site et écrivent dans les notes partagées.',
-} = Astro.props
+
+const TEXT = {
+  fr: {
+    label: 'Organigramme : Pierrick au sommet, trois chefs de projet permanents, sous Le blog une zone pointillée avec l\'agent de tâche, le codeur et le relecteur, qui publient sur le site et écrivent dans les notes partagées.',
+    blog: 'Le blog',
+    home: 'La domotique',
+    others: 'Autres…',
+    task: 'Agent de tâche',
+    coder: 'Codeur',
+    coderSub: 'écrit le code',
+    reviewer: 'Relecteur',
+    reviewerSub: 'le relit',
+    site: 'Le site, en ligne',
+    memory: 'Mémoire partagée : mes notes (Obsidian)',
+    memorySub: 'lues et écrites par tous les agents',
+    asks: 'demande',
+    launches: 'lance',
+    reports: 'rend compte',
+    publishes: 'publie',
+    theChange: 'la modif',
+    notes: 'note ce qui',
+    decided: 'a été décidé',
+    managers: 'chefs de projet : toujours là',
+    born: 'naissent pour la tâche',
+    gone: 'disparaissent quand elle est faite',
+    permanent: 'permanent',
+    ephemeral: 'éphémère',
+  },
+  en: {
+    label: 'Org chart: Pierrick at the top, three permanent project managers, under The blog a dotted area with the task agent, the coder and the reviewer, who publish to the site and write in the shared notes.',
+    blog: 'The blog',
+    home: 'Home automation',
+    others: 'Others…',
+    task: 'Task agent',
+    coder: 'Coder',
+    coderSub: 'writes the code',
+    reviewer: 'Reviewer',
+    reviewerSub: 'reviews it',
+    site: 'The site, live',
+    memory: 'Shared memory: my notes (Obsidian)',
+    memorySub: 'read and written by every agent',
+    asks: 'asks',
+    launches: 'launches',
+    reports: 'reports back',
+    publishes: 'publishes',
+    theChange: 'the change',
+    notes: 'writes down',
+    decided: 'what was decided',
+    managers: 'project managers: always there',
+    born: 'born for the task',
+    gone: 'gone once it is done',
+    permanent: 'permanent',
+    ephemeral: 'ephemeral',
+  },
+}
+
+const { lang = 'fr' } = Astro.props
+const t = TEXT[lang]
+const label = Astro.props.label ?? t.label
 ---
 
 <figure class="schema" role="img" aria-label={label}>
@@ -63,60 +121,60 @@ const {
     <text x="528" y="64" text-anchor="middle" font-family="var(--mono)" font-size="23" font-weight="700" fill="var(--ink)">Pierrick
     </text>
     <rect x="120" y="168" width="240" height="64" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.3" />
-    <text x="240" y="208" text-anchor="middle" font-family="var(--mono)" font-size="23" font-weight="700" fill="var(--ink)">Le blog
+    <text x="240" y="208" text-anchor="middle" font-family="var(--mono)" font-size="23" font-weight="700" fill="var(--ink)">{t.blog}
     </text>
     <rect x="472" y="168" width="240" height="64" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.3" />
-    <text x="592" y="208" text-anchor="middle" font-family="var(--mono)" font-size="23" font-weight="400" fill="var(--ink)">La domotique
+    <text x="592" y="208" text-anchor="middle" font-family="var(--mono)" font-size="23" font-weight="400" fill="var(--ink)">{t.home}
     </text>
     <rect x="760" y="168" width="240" height="64" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.3" />
-    <text x="880" y="208" text-anchor="middle" font-family="var(--mono)" font-size="23" font-weight="400" fill="var(--ink)">Autres…
+    <text x="880" y="208" text-anchor="middle" font-family="var(--mono)" font-size="23" font-weight="400" fill="var(--ink)">{t.others}
     </text>
     <rect x="120" y="344" width="240" height="64" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.6" stroke-dasharray="7 6" />
-    <text x="240" y="384" text-anchor="middle" font-family="var(--mono)" font-size="23" font-weight="700" fill="var(--ink)">Agent de tâche
+    <text x="240" y="384" text-anchor="middle" font-family="var(--mono)" font-size="23" font-weight="700" fill="var(--ink)">{t.task}
     </text>
     <rect x="48" y="456" width="192" height="72" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.6" stroke-dasharray="7 6" />
-    <text x="144" y="488" text-anchor="middle" font-family="var(--mono)" font-size="23" font-weight="700" fill="var(--ink)">Codeur
+    <text x="144" y="488" text-anchor="middle" font-family="var(--mono)" font-size="23" font-weight="700" fill="var(--ink)">{t.coder}
     </text>
-    <text x="144" y="514" text-anchor="middle" font-family="var(--mono)" font-size="20" fill="var(--ink-2)">écrit le code
+    <text x="144" y="514" text-anchor="middle" font-family="var(--mono)" font-size="20" fill="var(--ink-2)">{t.coderSub}
     </text>
     <rect x="280" y="456" width="192" height="72" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.6" stroke-dasharray="7 6" />
-    <text x="376" y="488" text-anchor="middle" font-family="var(--mono)" font-size="23" font-weight="700" fill="var(--ink)">Relecteur
+    <text x="376" y="488" text-anchor="middle" font-family="var(--mono)" font-size="23" font-weight="700" fill="var(--ink)">{t.reviewer}
     </text>
-    <text x="376" y="514" text-anchor="middle" font-family="var(--mono)" font-size="20" fill="var(--ink-2)">le relit
+    <text x="376" y="514" text-anchor="middle" font-family="var(--mono)" font-size="20" fill="var(--ink-2)">{t.reviewerSub}
     </text>
     <rect x="704" y="328" width="288" height="64" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.3" />
-    <text x="848" y="368" text-anchor="middle" font-family="var(--mono)" font-size="23" font-weight="400" fill="var(--ink)">Le site, en ligne
+    <text x="848" y="368" text-anchor="middle" font-family="var(--mono)" font-size="23" font-weight="400" fill="var(--ink)">{t.site}
     </text>
     <rect x="24" y="664" width="1008" height="88" fill="var(--paper-2)" stroke="var(--ink)" stroke-width="1.3" />
-    <text x="528" y="704" text-anchor="middle" font-family="var(--mono)" font-size="23" font-weight="700" fill="var(--ink)">Mémoire partagée : mes notes (Obsidian)
+    <text x="528" y="704" text-anchor="middle" font-family="var(--mono)" font-size="23" font-weight="700" fill="var(--ink)">{t.memory}
     </text>
-    <text x="528" y="730" text-anchor="middle" font-family="var(--mono)" font-size="20" fill="var(--ink-2)">lues et écrites par tous les agents
+    <text x="528" y="730" text-anchor="middle" font-family="var(--mono)" font-size="20" fill="var(--ink-2)">{t.memorySub}
     </text>
-    <text x="360" y="126" text-anchor="end" font-family="var(--mono)" font-size="20" fill="var(--sepia-ink)">demande
+    <text x="360" y="126" text-anchor="end" font-family="var(--mono)" font-size="20" fill="var(--sepia-ink)">{t.asks}
     </text>
-    <text x="208" y="272" text-anchor="end" font-family="var(--mono)" font-size="20" fill="var(--sepia-ink)">lance
+    <text x="208" y="272" text-anchor="end" font-family="var(--mono)" font-size="20" fill="var(--sepia-ink)">{t.launches}
     </text>
-    <text x="272" y="272" text-anchor="start" font-family="var(--mono)" font-size="20" fill="var(--sepia-ink)">rend compte
+    <text x="272" y="272" text-anchor="start" font-family="var(--mono)" font-size="20" fill="var(--sepia-ink)">{t.reports}
     </text>
-    <text x="608" y="312" text-anchor="middle" font-family="var(--mono)" font-size="20" fill="var(--sepia-ink)">publie
+    <text x="608" y="312" text-anchor="middle" font-family="var(--mono)" font-size="20" fill="var(--sepia-ink)">{t.publishes}
     </text>
-    <text x="608" y="338" text-anchor="middle" font-family="var(--mono)" font-size="20" fill="var(--sepia-ink)">la modif
+    <text x="608" y="338" text-anchor="middle" font-family="var(--mono)" font-size="20" fill="var(--sepia-ink)">{t.theChange}
     </text>
-    <text x="592" y="512" text-anchor="start" font-family="var(--mono)" font-size="20" fill="var(--sepia-ink)">note ce qui
+    <text x="592" y="512" text-anchor="start" font-family="var(--mono)" font-size="20" fill="var(--sepia-ink)">{t.notes}
     </text>
-    <text x="592" y="538" text-anchor="start" font-family="var(--mono)" font-size="20" fill="var(--sepia-ink)">a été décidé
+    <text x="592" y="538" text-anchor="start" font-family="var(--mono)" font-size="20" fill="var(--sepia-ink)">{t.decided}
     </text>
-    <text x="992" y="268" text-anchor="end" font-family="var(--mono)" font-size="20" fill="var(--ink-3)">chefs de projet : toujours là
+    <text x="992" y="268" text-anchor="end" font-family="var(--mono)" font-size="20" fill="var(--ink-3)">{t.managers}
     </text>
-    <text x="264" y="576" text-anchor="middle" font-family="var(--mono)" font-size="20" fill="var(--ink-2)">naissent pour la tâche
+    <text x="264" y="576" text-anchor="middle" font-family="var(--mono)" font-size="20" fill="var(--ink-2)">{t.born}
     </text>
-    <text x="264" y="602" text-anchor="middle" font-family="var(--mono)" font-size="20" fill="var(--ink-2)">disparaissent quand elle est faite
+    <text x="264" y="602" text-anchor="middle" font-family="var(--mono)" font-size="20" fill="var(--ink-2)">{t.gone}
     </text>
     <rect x="296" y="778" width="40" height="24" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.3" />
-    <text x="350" y="796" font-family="var(--mono)" font-size="20" fill="var(--ink-2)">permanent
+    <text x="350" y="796" font-family="var(--mono)" font-size="20" fill="var(--ink-2)">{t.permanent}
     </text>
     <rect x="536" y="778" width="40" height="24" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.6" stroke-dasharray="7 6" />
-    <text x="590" y="796" font-family="var(--mono)" font-size="20" fill="var(--ink-2)">éphémère
+    <text x="590" y="796" font-family="var(--mono)" font-size="20" fill="var(--ink-2)">{t.ephemeral}
     </text>
     </svg>
 
