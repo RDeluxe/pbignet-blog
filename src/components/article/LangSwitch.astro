@@ -35,6 +35,8 @@ const { versions, current } = Astro.props
 </nav>
 
 <script>
+  import { ARTICLE_IN, ARTICLE_OUT, tell } from '../../lib/article-swap'
+
   interface Anchor { h: number, frac: number, dy: number }
 
   const blocksOf = (article: Element): HTMLElement[] => [...article.querySelectorAll<HTMLElement>('.prose > *')]
@@ -171,8 +173,7 @@ const { versions, current } = Astro.props
         throw new Error(String(res.status))
       const doc = new DOMParser().parseFromString(await res.text(), 'text/html')
       const to = doc.querySelector<HTMLElement>('article')
-      // a cover runs scripts of its own: a plain navigation is safer
-      if (!to || to.querySelector('canvas') || from.querySelector('canvas')) {
+      if (!to) {
         location.href = url
         return
       }
@@ -189,6 +190,10 @@ const { versions, current } = Astro.props
         from.setAttribute('aria-hidden', 'true')
         from.after(to)
       }
+      // the fetched article's scripts never run: its cover and charts are mounted from here
+      tell(ARTICLE_IN, to)
+      if (still)
+        tell(ARTICLE_OUT, from)
       document.title = doc.title
       document.querySelector('link[rel=canonical]')?.setAttribute('href', doc.querySelector('link[rel=canonical]')?.getAttribute('href') ?? url)
       const barTitle = document.querySelector<HTMLElement>('.tb-title')
@@ -209,6 +214,7 @@ const { versions, current } = Astro.props
         }
         finally {
           from.remove()
+          tell(ARTICLE_OUT, from)
         }
       }
     }

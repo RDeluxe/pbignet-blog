@@ -360,6 +360,7 @@ const styleVars = widthsOn ? { ...widthVars, ...(framed && { phRatio: ratio }) }
 <script>
 import type { CoverFrame } from '../../lib/frame-looks'
 import type { SpotHeroHandle, SpotMask } from '../../lib/spot-hero'
+import { onArticle, onArticleOut } from '../../lib/article-swap'
 import { MEDIA } from '../../lib/cover-widths'
 import { frameMasks, ROOM_FROM, TITLE_ROOM } from '../../lib/frame-looks'
 import { mount, SPOT_DEFAULTS } from '../../lib/spot-hero'
@@ -454,21 +455,25 @@ function holdFrames(hero: HTMLElement, stage: HTMLElement, handle: SpotHeroHandl
  * A cover set width by width: the recipe of the width it is seen at, the narrowest that
  * matches, and the engine takes the next one when the window crosses a width's edge.
  */
-function byWidth(hero: HTMLElement, onChange: (recipe: Record<string, unknown>) => void): { w: string, recipe: Record<string, unknown> } | null {
+function byWidth(hero: HTMLElement, onChange: (recipe: Record<string, unknown>) => void, signal: AbortSignal): { w: string, recipe: Record<string, unknown> } | null {
   if (!hero.dataset.recipes)
     return null
   const recipes = JSON.parse(hero.dataset.recipes) as Record<string, Record<string, unknown>>
   const queries = Object.entries(MEDIA).map(([w, q]) => [w, matchMedia(q)] as const)
   const at = () => queries.filter(([, m]) => m.matches).at(-1)?.[0] ?? '1440'
   for (const [, m] of queries)
-    m.addEventListener('change', () => onChange(recipes[at()]))
+    m.addEventListener('change', () => onChange(recipes[at()]), { signal })
   return { w: at(), recipe: recipes[at()] }
 }
 
-document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
+/** what to undo when a cover leaves the page (the language switch swaps the article) */
+const mounted = new Map<HTMLElement, () => void>()
+
+onArticle(root => root.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
   let handle: SpotHeroHandle | undefined
+  const off = new AbortController()
   // a width's recipe is whole: what it leaves out goes back to the engine's defaults
-  const seen = byWidth(hero, r => handle?.update({ ...SPOT_DEFAULTS, masks: null, ...r }))
+  const seen = byWidth(hero, r => handle?.update({ ...SPOT_DEFAULTS, masks: null, ...r }), off.signal)
   const recipe = seen?.recipe ?? JSON.parse(hero.dataset.recipe ?? '{}')
   // the zones that are the recipe's own, at the width it is seen at
   const owns = JSON.parse(hero.dataset.ownMasks ?? '0') as number | Record<string, number>
@@ -476,6 +481,10 @@ document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
   // a framed cover screens its image's own rectangle, not the whole cover
   const stage = hero.querySelector<HTMLElement>('.ph-stage')
   handle = mount(stage?.querySelector<HTMLElement>('.ph-media') ?? hero, recipe)
+  mounted.set(hero, () => {
+    off.abort()
+    handle?.destroy()
+  })
   if (stage)
     holdFrames(hero, stage, handle, (recipe.masks ?? []).slice(0, ownCount))
 
@@ -497,7 +506,12 @@ document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
       emphasizeEvery: 4,
     })
   }
-})
+}))
+
+onArticleOut(root => root.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
+  mounted.get(hero)?.()
+  mounted.delete(hero)
+}))
 </script>
 
 <style define:vars={styleVars}>

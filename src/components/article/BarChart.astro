@@ -109,9 +109,11 @@ const fmt = (n: number) => nf.format(n).replaceAll(/[\u202F\xA0]/g, ' ')
 // Arme le graphe (barres à zéro), puis le joue quand il entre à l'écran. Rien n'est armé
 // sous prefers-reduced-motion : le graphe reste fini. L'évènement `chart:replay` (page de
 // démo) le rejoue à la demande.
+import { onArticle } from '../../lib/article-swap'
+
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 
-document.querySelectorAll<HTMLElement>('[data-chart]').forEach((chart) => {
+onArticle(root => root.querySelectorAll<HTMLElement>('[data-chart]').forEach((chart) => {
   if (still)
     return
   chart.dataset.state = 'armed'
@@ -129,7 +131,7 @@ document.querySelectorAll<HTMLElement>('[data-chart]').forEach((chart) => {
     },
     { threshold: 0.35 },
   ).observe(chart)
-})
+}))
 </script>
 
 <style>

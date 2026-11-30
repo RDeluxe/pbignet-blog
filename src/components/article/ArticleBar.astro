@@ -48,6 +48,8 @@ const {
 </header>
 
 <script>
+import { ARTICLE_IN } from '../../lib/article-swap'
+
 const bar = document.querySelector<HTMLElement>('.topbar')
 const gauge = bar?.querySelector<HTMLElement>('.progress')
 const cover = document.querySelector<HTMLElement>('.post-hero')
@@ -81,14 +83,23 @@ if (bar && gauge) {
   onScroll()
 
   // au-dessus de la cover, la barre s'efface dans l'image ; l'IO n'est qu'un confort
-  if (cover && 'IntersectionObserver' in window) {
+  if ('IntersectionObserver' in window) {
     const io = new IntersectionObserver(
       entries => entries.forEach((e) => {
         bar.dataset.overCover = e.isIntersecting && e.intersectionRatio > 0.35 ? 'on' : 'off'
       }),
       { threshold: [0, 0.35, 0.6] },
     )
-    io.observe(cover)
+    if (cover)
+      io.observe(cover)
+    // the language switch brings another article, and its own cover
+    document.addEventListener(ARTICLE_IN, (e) => {
+      io.disconnect()
+      const next = (e as CustomEvent<HTMLElement>).detail.querySelector('.post-hero')
+      if (next)
+        io.observe(next)
+      onScroll()
+    })
   }
 }
 </script>
