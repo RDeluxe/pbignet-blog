@@ -22,9 +22,9 @@ Pour chaque article, dans une branche de travail du repo :
 
 ## 2. L'éditeur, servi
 
-Lance `pnpm exec astro dev --host 100.64.0.6 --port <port libre>` en tâche de fond depuis le dossier de la branche (jamais 4321, le serveur de Pierrick). Vérifie que `http://100.64.0.6:<port>/ds/hero-pop-color` répond 200. Pas de crit ici : Pierrick doit pouvoir naviguer librement.
+Lance `pnpm cover <slug>` depuis le dossier de la branche, **un article à la fois** (le slug de l'article dont Pierrick règle la cover ; il faut son bloc `cover:`). La commande prend un port libre (jamais 4321, le serveur de Pierrick), lance `astro dev` en tâche de fond sur l'adresse tailnet de la machine, attend que la page réponde 200, puis affiche l'adresse à ouvrir, le PID et la commande pour couper le serveur. Un slug faux s'arrête en listant les articles proches. Pas de crit ici : Pierrick doit pouvoir naviguer librement.
 
-Donne à Pierrick l'URL et ce mode d'emploi, tel quel :
+Donne à Pierrick l'adresse affichée : l'outil sur l'article, `http://<adresse>:<port>/writing/<slug>/cover/`. Pour l'éditeur seul, sans article, `/ds/hero-pop-color` sur le même serveur. Le mode d'emploi ci-dessous vaut pour les deux, tel quel :
 
 1. Appuie sur **T** (ou le bouton T en bas) : le panneau Tweaks s'ouvre, il est replié au chargement.
 2. Section **Photo** : clique le bouton de ton article (les trois premiers mots de son slug). La photo se charge avec sa recipe actuelle.
@@ -60,4 +60,4 @@ Puis `pnpm build`, et vérifie que la page de l'article rend la cover (le serveu
 
 ## 4. La fin
 
-Commit, push de la branche, PR vers `main` : le merge reste au go de Pierrick (voir la fiche d'Exhale). Coupe le serveur de l'étape 2 quand Pierrick a fini sa séance.
+Commit, push de la branche, PR vers `main` : le merge reste au go de Pierrick (voir la fiche d'Exhale). Coupe le serveur de l'étape 2 (la commande `kill -- -<PID>` que `pnpm cover` a affichée) quand Pierrick a fini sa séance.
