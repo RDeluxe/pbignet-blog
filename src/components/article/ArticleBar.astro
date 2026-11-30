@@ -48,11 +48,10 @@ const {
 </header>
 
 <script>
-import { ARTICLE_IN } from '../../lib/article-swap'
+import { onArticle } from '../../lib/article-swap'
 
 const bar = document.querySelector<HTMLElement>('.topbar')
 const gauge = bar?.querySelector<HTMLElement>('.progress')
-const cover = document.querySelector<HTMLElement>('.post-hero')
 const mast = document.querySelector<HTMLElement>('.mast')
 
 // shown once the masthead has left by the TOP; `inert` keeps the hidden links out of the
@@ -90,15 +89,16 @@ if (bar && gauge) {
       }),
       { threshold: [0, 0.35, 0.6] },
     )
-    if (cover)
-      io.observe(cover)
-    // the language switch brings another article, and its own cover
-    document.addEventListener(ARTICLE_IN, (e) => {
-      io.disconnect()
-      const next = (e as CustomEvent<HTMLElement>).detail.querySelector('.post-hero')
-      if (next)
-        io.observe(next)
-      onScroll()
+    // the page's cover, then the cover of each article the language switch brings
+    onArticle((root) => {
+      if (root !== document) {
+        io.disconnect()
+        bar.dataset.overCover = 'off'
+        onScroll()
+      }
+      const cover = root.querySelector('.post-hero')
+      if (cover)
+        io.observe(cover)
     })
   }
 }

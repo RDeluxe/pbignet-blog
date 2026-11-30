@@ -87,7 +87,8 @@ const { versions, current } = Astro.props
       return
     const left = Math.min(...cols.map(r => r.left))
     const right = Math.max(...cols.map(r => r.right))
-    const title = from.querySelector('h1')?.getBoundingClientRect()
+    // the article's title, not a cover's word (an h1 too, above it)
+    const title = from.querySelector('.art-title')?.getBoundingClientRect()
     const top = Math.max(0, (title?.top ?? 0) - 12) // nothing above the title is swept
     const solid = (vh * WAVE.front) / 100
     const trail = (vh * WAVE.trail) / 100
@@ -160,6 +161,12 @@ const { versions, current } = Astro.props
     to.style.clipPath = ''
   }
 
+  /** what a page loads: its modules and its styles */
+  function loads(d: Document): Set<string> {
+    return new Set([...d.querySelectorAll('script[type=module], link[rel=stylesheet], style')]
+      .map(e => e.getAttribute('src') ?? e.getAttribute('href') ?? e.getAttribute('data-vite-dev-id') ?? e.textContent ?? ''))
+  }
+
   let busy = false
   let shown = location.pathname
   async function swap(url: string, push: boolean): Promise<void> {
@@ -173,7 +180,11 @@ const { versions, current } = Astro.props
         throw new Error(String(res.status))
       const doc = new DOMParser().parseFromString(await res.text(), 'text/html')
       const to = doc.querySelector<HTMLElement>('article')
-      if (!to) {
+      // a swap needs the other version's scripts and styles to be here already (a cover on
+      // one side only would come in dead and unstyled); the cover tool's page (dev) holds
+      // panels on its cover: both leave by a plain navigation
+      const here = loads(document)
+      if (!to || [...loads(doc)].some(k => !here.has(k)) || /\/cover\//.test(location.pathname)) {
         location.href = url
         return
       }
@@ -192,8 +203,6 @@ const { versions, current } = Astro.props
       }
       // the fetched article's scripts never run: its cover and charts are mounted from here
       tell(ARTICLE_IN, to)
-      if (still)
-        tell(ARTICLE_OUT, from)
       document.title = doc.title
       document.querySelector('link[rel=canonical]')?.setAttribute('href', doc.querySelector('link[rel=canonical]')?.getAttribute('href') ?? url)
       const barTitle = document.querySelector<HTMLElement>('.tb-title')
@@ -214,9 +223,9 @@ const { versions, current } = Astro.props
         }
         finally {
           from.remove()
-          tell(ARTICLE_OUT, from)
         }
       }
+      tell(ARTICLE_OUT, from)
     }
     catch {
       location.href = url
