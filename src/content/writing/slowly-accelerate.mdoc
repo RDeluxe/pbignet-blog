@@ -1,0 +1,209 @@
+---
+title: Accélérer, lentement
+description: Un jour super productif, le lendemain à la ramasse. Avec un harness d'agents, c'est normal, et il n'y a pas de raccourci.
+pubDate: 2026-11-27
+tag: Essay
+readTime: 8
+lang: fr
+tags:
+  - AI
+  - reflexion
+cover:
+  kind: video-dither
+  video: /writing/c-est-le-moment-de-perdre-du-temps/gaines-flow.mp4
+  src: /writing/c-est-le-moment-de-perdre-du-temps/gaines-flow.jpg
+  alt: Des gaines électriques qui pendent d’un mur en chantier, une mésange posée sur un câble, un torrent au pied du mur
+  word: Accélérer, lentement
+  titleX: 12.9%
+  titleY: 16%
+  titleInk: dark
+  titleScale: 0.84
+  frames:
+    - { x: 78, y: 6, w: 22, h: 63.1 }
+    - { x: 41.3, y: 31.2, w: 31, h: 19.1 }
+    - { x: 4, y: 74.4, w: 96, h: 21 }
+    - { x: 14.5, y: 55.1, w: 57.8, h: 14 }
+  framesX: 0.84
+  spot:
+    ink: [27, 26, 22]
+    paper: [237, 235, 228]
+    cell: 2
+    contrast: 1.3
+    brightness: 0
+    boil: 0.05
+    pop: false
+    fps: 12
+    speed: 1
+  widths:
+    '720':
+      titleX: 10%
+      titleY: 9%
+      titleScale: 0.74
+      titleFree: true
+      framesX: 0.8
+      framesY: 0.29
+    '1080':
+      titleX: 8%
+      titleScale: 0.71
+      framesX: 0.93
+    mobile:
+      titleX: 7%
+      titleY: 5.8%
+      titleScale: 0.84
+      framesY: 0.21
+---
+
+Il y a peu de choses plus frustrantes que d'avoir l'impression de répéter le même geste et de ne pas avoir le même résultat.
+
+Dans le [vrai monde réel de la réalité véritable](https://vimeo.com/117262221?share=copy&fl=cl&fe=ci#t=2.291), c'est rare. Vous prenez un fil électrique, vous le dénudez : si le geste est le même, le résultat sera le même (pas forcément le bon, mais le même).
+
+Pendant longtemps, c'était aussi vrai dans le monde du développement, jusqu'à un certain point : certains systèmes finissent par dérailler, comme une CI/CD qui ralentit de plus en plus, une dette technique qui rend chaque ticket plus pénible que le précédent, etc.
+
+Ces problèmes organisationnels se répandaient comme un poison lent : difficile à détecter au départ, et pas assez abrupt pour que qui que ce soit décide de s'y attaquer.
+
+Mais travailler avec des *agents* transforme ces "poisons lents" en coup de batte de baseball sur la nuque : une codebase qui grossit 10, 20 ou 100 fois plus vite rencontre les mêmes problèmes qu'avant, mais 10, 20 ou 100 fois plus tôt.
+
+Résultat : les prompts et les workflows qui fonctionnaient parfaitement la veille produisent du mauvais code le lendemain. Les durées de CI s'allongent abruptement, les coûts en tokens explosent d'un coup.
+
+**C'est les montagnes Russes émotionnelles : très heureux le lundi, en pleurs le vendredi, sans avoir rien changé à votre façon de bosser.**
+
+## Un weekend qui déraille
+
+J'avais prévu de passer le weekend dernier en alternant entre bricolage bien réel et nouvelles fonctionnalités sur mes projets en cours.
+
+{% figure src="/writing/c-est-le-moment-de-perdre-du-temps/gaines-avant.png" alt="Recoin sous escalier en plaques de plâtre vertes : des gaines noires et des câbles orange partent en désordre d’une boîte de dérivation et pendent le long du mur." kind="capture" %}
+  Et moi qui pensait que c'était lui, le sac de noeuds problématique
+{% /figure %}
+
+Je partais confiant : mon *meta-harness* fonctionnait à merveille : vélocité, pertinence, qualité du code produit... les tâches s'enchaînaient avec fluidité. Je m'imaginais coffrer mes gaines électriques et revenir contempler les avancées de mes agents pendant mes pauses café.
+
+Au lieu de ça, j'ai passé deux jours à hurler dessus (oui, je sais, ça sert à rien mais j'ai craqué).
+
+Je faisais pourtant (presque) pareil que les semaines passées. Comment le système a-t-il pu perdre les pédales ?
+
+Globalement, les symptômes étaient les suivants :
+
+1. Les agents **oubliaient** beaucoup, très vite
+2. Beaucoup de tâches "validées" **n'arrivaient jamais en prod** ou n'étaient pas terminées
+3. Les durées de développement d'une tâche **s'étiraient sur des heures** voire des jours
+4. Dans une moindre mesure, le niveau de **qualité du code produit diminuait**, ne respectant plus mes standards
+
+## Mon harness
+
+Pour la faire courte : mon *harness* est structuré autour d'agents **« chefs de projet »**: chacun tient un "domaine" (ensemble de projets), découpe le travail et lance d'autres agents qui codent.
+
+{% harnessschema label="Schéma du harness : Pierrick parle au chef de projet « Le blog » (à côté de « La domotique » et d’autres), qui lance un agent de tâche éphémère avec un codeur et un relecteur ; le site est publié et les décisions notées dans les notes Obsidian partagées." /%}
+
+## Pourquoi ça casse ? Parce que ça marche !
+
+Dès qu'un système fonctionne bien, on **augmente naturellement la quantité et la complexité de ce qu'on lui fait produire**.
+
+Si au départ mes chefs de projet géraient une ou deux tâches en parallèle, j'ai commencé à leur en demander beaucoup plus : rétro journalière (avec points d'amélioration), plus de sous-tâches en parallèle, des brainstormings divers... bref, ils se sont vite trouvés très demandés.
+
+D'autant que la plupart de mes projets personnels étaient passés dans la [zone de confiance](a-venir) : une fois dans cette zone, mes code reviews se limitent généralement à une lecture en diagonale, voire pas de relecture du tout pour les sujets plus simples. Ce [*bottleneck* humain](https://martinfowler.com/rachels-ramblings/code-review.html) en moins, le nombre de fonctionnalités à produire augmente d'un coup.
+
+### Les limites hardware
+
+Sauf que, avec 10 agents sur la même machine — un vieux quad-core avec 16 Go de RAM — ça pose vite problème. La solution d'ajouter un second noeud (un vieux laptop qui trainait) n'a pas suffit.
+
+En réalité, **votre hardware ne peut tout simplement pas suivre la vitesse de vos agents** (vous êtes finalement plus proche de votre serveur que des LLMs).
+
+La seule solution, c'est d'accepter aller moins vite et de prioriser (ou de dépenser des sommes folles en cloud). Il a fallu mettre en place un système de file d'attente afin de m'assurer que les machines n'arriveraient pas à saturation (un OOM généralisé entraînant un reset des agents).
+
+### Les limites du contexte
+
+Aux premières lueurs de mon Harness (c'est à dire il y a quelques semaines), j'avais choisi une approche naïve pour la gestion du contexte et de la mémoire : chaque chef de projet tenait un `JOURNAL.md`, relativement structuré, contenant les informations importantes de nos échanges : nouvelle demande de ma part, suivi de tâche, clôture de sujet, etc.
+
+À chaque reprise, l'agent en lisait les dernières lignes, et tant que le nombre de projets en parallèle restait raisonnable, ça se passait bien : le journal se remplissait assez lentement pour que le système soit viable.
+
+Mais avec plus de sous-agents en parallèle, en plus des autres chefs de projet, qui se parlent tous par une messagerie, le journal se remplit beaucoup trop rapidement et le nombre de tours dans sa fenêtre explose.
+
+**L'agent se retrouve alors "compacté" plus régulièrement, ce qui n'est jamais bon, et il a tendance à ne plus relire assez loin dans son journal.**
+
+Tout ça crée des trous de mémoire et une forte dissonance entre l'humain, qui se souvient d'avoir géré un sujet, et le chef de projet, qui — sauf à lui demander explicitement — n'en a plus la moindre idée.
+
+Résultat : des demandes de ma part ne sont plus jamais relues, et des sujets commencés ne sont jamais terminés.
+
+### Les limites du file-based
+
+Pour résoudre ces problèmes de suivi, mais aussi de performance, j'ai finalement passé le cap et décidé de moins me reposer sur les fichiers, et plus sur de la donnée structurée.
+
+Une API node est devenue le cœur de mon `cli` et j'ai transformé le journal markdown en une combinaison de donnée structurée dans une table PostgreSQL et Beads pour la gestion des tâches, servie par l'API.
+
+**Mieux structurer m'a aussi permis de mieux traquer** : les tâches et demandes portent maintenant un identifiant, passé dans la télémétrie, et me permettant de plus rapidement mesurer les coûts et les durées.
+
+{% callout title="Il a souvent raison, l'ami Steve Yegge" %}
+En lisant [ses articles](https://steve-yegge.medium.com/) sur Gas Town et Beads l'année dernière, je le prenais certes un peu pour un fou, mais je dois avouer qu'il a souvent raison quand il dit être "un an en avance sur tout le monde"
+{% /callout %}
+
+### Les limites de l'auto-amélioration
+
+Un Harness, ça s'entretient. Et on va naturellement appeler des agents à la rescousse. Malheureusement, un des principaux problèmes est que les agents ont tendance **à travailler par addition, pas par soustraction**.
+
+> « Gas Town is also expensive as hell. »
+>
+> Steve Yegge
+
+Mes chefs de projets me font une retro chaque nuit, alimentant une liste d'améliorations (souvent pertinentes), et chaque semaine entraînait la création d'une centaine de petites améliorations dans le backlog.
+
+Les solutions trouvées par les agents tournaient toujours autour d'ajout de règles supplémentaire, ajoutant quelques lignes aux documents qui décrivent le système.
+
+Pris indépendamment, chaque ajout avait du sens : chacun était justifié par un incident, chacun répond à une vraie problématique.
+
+Mais cet empilement a fait exploser la taille des documents au coeur du Harness, et du même coup a augmenté le contexte initial des agents : **les règles importantes passent à la trappe, et — pire — l'absence de vision globale peut conduire à des comportements inverses de ceux souhaités.**
+
+Ces ajouts initiaux sont trompeurs car dans les premiers temps, leur impact est positif et immédiat, la courbe s'inversant uniquement passé un certain cap et complexité, comme une nouvelle dette "technique" : **construire un "always-on" harness ou une factory n'a rien à voir avec la gestion d'un petit harness.**
+
+Dans mon cas, les agents m'avaient tellement cité dans les règles ("Pierrick a dit que ... le ...") que **ma parole est devenue parole d'Évangile**. Aucun de mes chefs de projets ne la remettait en question, et ils se contentaient d'exécuter sans réfléchir.
+
+{% barchart label="Deux graphes en barres, en tokens, du 15/10 au 22/11 : harness.md passe de 8 040 à 13 864 puis 8 669, role-secondmate.md de 3 144 à 8 469 puis 4 972 après le refactoring du 21/11." panels=[{"title":"harness.md","subtitle":"la référence","unit":"en tokens","rows":[{"label":"15/10","value":8040},{"label":"1/11","value":10004},{"label":"15/11","value":13148},{"label":"20/11","value":13864},{"label":"22/11","value":8669,"highlight":true,"note":"refactoring du 21/11"}]},{"title":"role-secondmate.md","subtitle":"le métier de chef de projet","unit":"en tokens","rows":[{"label":"15/10","value":3144},{"label":"1/11","value":5912},{"label":"15/11","value":7842},{"label":"20/11","value":8469},{"label":"22/11","value":4972,"highlight":true,"note":"refactoring du 21/11"}]}] /%}
+
+### Les limites de l'interface
+
+Je suis personnellement **convaincu que les "chats" sont les pires UX possibles pour gérer une multitude d'agents**, voire même simplement un agent type chef de projet.
+
+Encore une fois, c'est le nombre de sujets en parallèle qui rend nécessaire le changement d'interface : comment feriez vous si vous deviez tenir une interlocutrice au courant de 5 chantiers en parallèle, avec la nécessité qu'elle n'est pas à scoller (car trop de messages systèmes sont arrivés entre temps) ?
+
+Hé oui, vous **recopiriez le message encore et encore dans chacune de vos réponses**. On a vu mieux comme interface de gestion d'états. Et ça fait beaucoup de tokens dépensés pour rien.
+
+La solution est encore venu de la structuration de la donnée (les états sont stockés en DB) et de la création d'écran sur mesure.
+
+{% figure src="/writing/c-est-le-moment-de-perdre-du-temps/dents-de-scie-olympe-attente.png" alt="Interface d’Olympe : la liste des blocages de chaque chef de projet." kind="capture" %}
+Chaque chef de projet me montre ses blocages
+{% /figure %}
+
+{% figure src="/writing/c-est-le-moment-de-perdre-du-temps/dents-de-scie-olympe-questions.png" alt="Interface d’Olympe : les questions ouvertes des agents, avec leur contexte, auxquelles répondre au clavier." kind="capture" %}
+J'ai travaillé sur une UX (entièrement compatible clavier) afin de pouvoir répondre à des dizaines de questions sans ouvrir une autre application, plusieurs jours après avoir bossé sur un sujet : tout le contexte nécessaire est présent (y compris des vidéos, captures d'écran)
+{% /figure %}
+
+## Ne cherchez pas de raccourci
+
+À la fin du weekend, mon clavier maculé de poussière de plâtre, j'ai poussé un long soupir de satisfaction quand mes agents ont enfin repris une cadence normale.
+
+À ce stade, vous vous demandez certainement pourquoi j'ai perdu autant de temps à réparer un *harness* clairement loin de l'état de l'art (qui avance toutes les 2h) au lieu de produire de la valeur, alors que j'aurais pu choisir parmi la pléthore d'ADE (T3, Orca, etc.).
+
+C'est que je suis **intimement convaincu que l'*agentic engineering*, le développement assisté par agents, n'est pas différent des autres technologies qu'on a dû apprendre dans nos carrières de développeurs.**
+
+{% figure src="/writing/c-est-le-moment-de-perdre-du-temps/tweet.png" alt="Tweet de John Crickett (@johncrickett), 24 novembre 2026 : l’érosion des compétences due à l’IA est un choix, selon qu’on s’en sert pour progresser ou qu’on lui laisse tout faire." kind="capture" %}
+Si la responsabilité de ne pas presser les salariés comme des citrons revient aux employeurs, toute développeuse doit aujourd'hui se saisir de cette problématique.
+{% /figure %}
+
+Un bon développeur frontend connaît les tenants et aboutissants du HTML, CSS et JS, c'est pour ça qu'il peut comparer React, Solid et Vue. Et je n'ai jamais connu de bon développeur back-end qui ait fait l'impasse sur la modélisation de données.
+
+J'ai toujours fonctionné ainsi : je pense que comprendre comment une technologie fonctionne et comment s'en servir le mieux possible est une force et que cet apprentissage paiera dans les années à venir.
+
+Et pour comprendre, il faut faire.
+
+Créer mon harness me donne les clés pour **connaître ses limites et ses avantages** face aux autres ADE, pouvoir les **critiquer et les améliorer**. Mais c'est aussi me confronter à du *context engineering* et du *prompt engineering*.
+
+Ça veut dire **faire et défaire, faire et refaire**. Passer des week-ends et des soirées à être frustré par des systèmes qui ne marchent pas, tout en sachant que les devs qui m'entourent produisent certainement plus vite, parce qu'ils ne « perdent » pas ce temps-là.
+
+Accepter d'aller plus lentement aujourd'hui, pour aller beaucoup plus vite demain.
+
+> « If you want to go fast, go deep first. »
+>
+> [Lauren Tan](https://x.com/poteto)
+
+{% figure src="/writing/c-est-le-moment-de-perdre-du-temps/dents-de-scie-gaines-rangees.jpg" alt="Le même recoin, rangé : les gaines noires forment un seul faisceau fixé sur des supports métalliques le long de la pente du plafond, les câbles orange sont enroulés en haut à droite, et au sol traînent un escabeau, un niveau, un marteau et une perceuse." kind="capture" %}
+Je vous rassure, j'ai aussi démêler ce sac de noeud là
+{% /figure %}

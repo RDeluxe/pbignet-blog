@@ -15,3 +15,7 @@
 # The site chrome is in English already: /en/ is the home. (Pierrick, 2026-11-09)
 /en/ /;
 /en /;
+
+# The post was renamed three days after it went out: its first URL keeps working. (2026-11-30)
+/writing/c-est-le-moment-de-perdre-du-temps/ /writing/slowly-accelerate/;
+/writing/c-est-le-moment-de-perdre-du-temps /writing/slowly-accelerate/;
