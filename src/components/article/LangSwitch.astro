@@ -9,7 +9,7 @@
  * same headings). It never touches the reader's global language (Masthead).
  *
  * The swap plays « la vague » (Pierrick, 2026-11-05, tuned in the /ds/i18n-switch prototype):
- * one wave sweeps down from the title. Its front is a flat of the page's ink with a bevelled
+ * one wave sweeps down from the rule over the title. Its front is a flat of the page's ink with a bevelled
  * edge; its trail dissolves upward in boiling ordered dither, and the new language already
  * shows behind it while the front still runs. Reduced motion: an instant swap.
  */
@@ -44,7 +44,8 @@ const { versions, current } = Astro.props
   function anchorOf(article: Element): Anchor | undefined {
     const blocks = blocksOf(article)
     const first = blocks.find(b => b.getBoundingClientRect().bottom > 80)
-    if (!first || scrollY < 40)
+    // the head still on screen: nothing moves, the title stays where it is
+    if (!first || scrollY < 40 || (blocks[0]?.getBoundingClientRect().top ?? 0) > 0)
       return undefined
     const i = blocks.indexOf(first)
     const heads = headsOf(blocks)
@@ -60,6 +61,23 @@ const { versions, current } = Astro.props
     const end = heads[a.h + 1] ?? blocks.length
     return blocks[start + Math.round(a.frac * (end - start))]
   }
+
+  /**
+   * the two versions wear the same cover (a translation keeps its post's image, recipe and
+   * frames): only the word over it differs, so the live one stays, its scripts running
+   */
+  function sameCover(a: Element, b: Element): boolean {
+    const keys = ['data-recipe', 'data-recipes', 'data-frames', 'data-free', 'data-title-ink', 'style']
+    // the frames' clip path takes an id drawn at each render
+    const attr = (h: Element, k: string): string => (h.getAttribute(k) ?? '').replace(/#ph-frames-[\w-]+/g, '#')
+    const media = (h: Element): string => ['img.dsrc|src', 'video|data-src'].map((s) => {
+      const [sel, at] = s.split('|')
+      return h.querySelector(sel)?.getAttribute(at) ?? ''
+    }).join()
+    return keys.every(k => attr(a, k) === attr(b, k)) && media(a) === media(b)
+  }
+  /** a canvas runs a script of its own; the kept cover's are left out */
+  const scripted = (article: Element, kept?: Element | null): boolean => [...article.querySelectorAll('canvas')].some(c => !kept?.contains(c))
 
   /** la vague, as Pierrick tuned it (05/11) */
   const WAVE = {
@@ -85,8 +103,11 @@ const { versions, current } = Astro.props
       return
     const left = Math.min(...cols.map(r => r.left))
     const right = Math.max(...cols.map(r => r.right))
-    const title = from.querySelector('h1')?.getBoundingClientRect()
-    const top = Math.max(0, (title?.top ?? 0) - 12) // nothing above the title is swept
+    // nothing above the rule over the title is swept (the stat row's foot; the cover's word
+    // is an h1 too, above it)
+    const rule = to.querySelector('.head .statrow')?.getBoundingClientRect().bottom
+      ?? ((to.querySelector('.head h1') ?? to.querySelector('h1'))?.getBoundingClientRect().top ?? 12) - 12
+    const top = Math.max(0, rule)
     const solid = (vh * WAVE.front) / 100
     const trail = (vh * WAVE.trail) / 100
     const bevel = Math.tan((WAVE.bevel * Math.PI) / 180) * (right - left)
@@ -158,6 +179,85 @@ const { versions, current } = Astro.props
     to.style.clipPath = ''
   }
 
+  /** the cover's word: its dissolve, in the wave's trame (cell, boil, jitter) */
+  const DISSOLVE = {
+    soft: 0.6, // how far down the word the front's ramp reaches: it goes top first, as the wave
+    pad: 0.5, // em around the word's box: Anton's caps overflow their line
+  }
+
+  /**
+   * the word goes or comes in boiling ordered dither, top first: a mask of dots over it, the
+   * dots dropping out (or in) as the front passes their row
+   */
+  function trame(el: HTMLElement, appear: boolean, dur: number): Promise<void> {
+    const { cell, boil, jitter } = WAVE
+    const { soft } = DISSOLVE
+    const box = el.getBoundingClientRect()
+    const pad = Math.ceil(Number.parseFloat(getComputedStyle(el).fontSize) * DISSOLVE.pad)
+    const W = Math.ceil((box.width + 2 * pad) / cell)
+    const H = Math.ceil((box.height + 2 * pad) / cell)
+    const canvas = document.createElement('canvas')
+    canvas.width = W
+    canvas.height = H
+    const g = canvas.getContext('2d')!
+    // a mask stops at the box, which the glyphs overflow (accents, a long word's end): the box
+    // grows by a padding its margin takes back, its text width pinned, so nothing moves or wraps
+    Object.assign(el.style, {
+      boxSizing: 'content-box',
+      width: `${box.width}px`,
+      maxWidth: 'none',
+      padding: `${pad}px`,
+      margin: `${-pad}px`,
+      maskRepeat: 'no-repeat',
+      maskSize: `${W * cell}px ${H * cell}px`,
+      maskPosition: '0 0',
+      imageRendering: 'pixelated', // the dots stay square
+    })
+    let noise = new Float32Array(0)
+    let seed = -1
+    const t0 = performance.now()
+    const draw = (now: number): boolean => {
+      const p = Math.min(1, (now - t0) / dur)
+      const step = Math.floor(((now - t0) / 1000) * boil)
+      if (step !== seed) {
+        seed = step
+        noise = new Float32Array(W * H).map(() => (Math.random() - 0.5) * jitter)
+      }
+      const img = g.createImageData(W, H)
+      for (let y = 0; y < H; y++) {
+        const level = p * (1 + soft) - (y / H) * soft // > a dot's threshold: the front has passed it
+        for (let x = 0; x < W; x++) {
+          const passed = (BAYER4[(y % 4) * 4 + (x % 4)] + 0.5) / 16 + noise[y * W + x] < level
+          img.data[(y * W + x) * 4 + 3] = passed === appear ? 255 : 0
+        }
+      }
+      g.putImageData(img, 0, 0)
+      el.style.maskImage = `url(${canvas.toDataURL()})`
+      return p < 1
+    }
+    draw(t0)
+    return new Promise<void>((done) => {
+      const tick = (now: number): void => {
+        if (draw(now))
+          requestAnimationFrame(tick)
+        else
+          done()
+      }
+      requestAnimationFrame(tick)
+    })
+  }
+  /** the cover's word, in the wave's time: the old one dissolves out, then the new one in */
+  async function dissolve(old: HTMLElement, word: HTMLElement): Promise<void> {
+    await trame(old, false, WAVE.dur / 2)
+    old.replaceWith(word)
+    const own = word.getAttribute('style') // the component's vars
+    await trame(word, true, WAVE.dur / 2)
+    if (own == null)
+      word.removeAttribute('style')
+    else
+      word.setAttribute('style', own)
+  }
+
   let busy = false
   let shown = location.pathname
   async function swap(url: string, push: boolean): Promise<void> {
@@ -171,13 +271,23 @@ const { versions, current } = Astro.props
         throw new Error(String(res.status))
       const doc = new DOMParser().parseFromString(await res.text(), 'text/html')
       const to = doc.querySelector<HTMLElement>('article')
-      // a cover runs scripts of its own: a plain navigation is safer
-      if (!to || to.querySelector('canvas') || from.querySelector('canvas')) {
+      const hero = from.querySelector<HTMLElement>('.post-hero')
+      const next = to?.querySelector<HTMLElement>('.post-hero')
+      const kept = hero && next && sameCover(hero, next) ? hero : null
+      // a canvas runs scripts of its own (a cover, a diagram): a plain navigation is safer,
+      // save for a cover both versions share, which stays as it is
+      if (!to || scripted(to, kept && next) || scripted(from, kept)) {
         location.href = url
         return
       }
       const a = anchorOf(from)
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+      // the cover's word: the new one goes over the running cover, at once or dissolving
+      const oldWord = kept?.querySelector<HTMLElement>('.ph-word')
+      const newWord = next?.querySelector<HTMLElement>('.ph-word')
+      const word = oldWord && newWord ? document.importNode(newWord, true) : null
+      if (still && word)
+        oldWord?.replaceWith(word)
       if (still) {
         from.replaceWith(to)
       }
@@ -188,6 +298,15 @@ const { versions, current } = Astro.props
         from.inert = true
         from.setAttribute('aria-hidden', 'true')
         from.after(to)
+      }
+      if (kept && next) {
+        // in one task: the video never leaves the page long enough to pause; the pinned text
+        // keeps its height with the still copy, hidden above the wave
+        const slot = document.createElement('div')
+        next.replaceWith(slot)
+        if (!still)
+          kept.replaceWith(next)
+        slot.replaceWith(kept)
       }
       document.title = doc.title
       document.querySelector('link[rel=canonical]')?.setAttribute('href', doc.querySelector('link[rel=canonical]')?.getAttribute('href') ?? url)
@@ -205,7 +324,7 @@ const { versions, current } = Astro.props
         scrollTo({ top: scrollY + target.getBoundingClientRect().top - a.dy, behavior: 'instant' })
       if (!still) {
         try {
-          await play(from, to)
+          await Promise.all([play(from, to), oldWord && word && dissolve(oldWord, word)])
         }
         finally {
           from.remove()
