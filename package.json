@@ -12,6 +12,7 @@
     "build:od": "node scripts/sync-od.mjs",
     "preview": "astro preview",
     "astro": "astro",
+    "cover": "node scripts/cover.mjs",
     "lint": "eslint .",
     "post:import": "node scripts/vault-to-post.ts",
     "redirects": "node scripts/gen-redirects.ts",

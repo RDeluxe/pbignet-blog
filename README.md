@@ -33,6 +33,7 @@ Toutes se lancent depuis la racine du repo, après `pnpm install` (Node ≥ 22.1
 | Commande | Ce qu'elle fait |
 | :-- | :-- |
 | `pnpm dev` | Le serveur de dev, sur `localhost:4321`. Ce port est celui de Pierrick, qui teste dessus : ne jamais le couper. Un agent lance son propre serveur sur un autre port. |
+| `pnpm cover <slug>` | L'outil des covers sur un article : lance un serveur de dev en tâche de fond (port libre, jamais 4321 ; adresse tailnet, à défaut `0.0.0.0`) et affiche l'adresse `/writing/<slug>/cover/`, le PID et la commande pour le couper. Sans argument : l'aide et les articles. |
 | `pnpm build` | Le build de prod, dans `dist/`, sans les pages `/ds/` (previews du design system). |
 | `pnpm build:cd` | Le même build avec les pages `/ds/` (`CD_EXPORT=1`), pour l'atelier d'idéation. |
 | `pnpm build:od` | `build:cd`, puis copie dans le dossier d'Open Design (`OD_PROJECT_DIR`), voir `design/PROTOCOL.md`. |
