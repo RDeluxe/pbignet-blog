@@ -17,6 +17,7 @@ Le blog de Pierrick, **exhale** (logotype en minuscules, Anton ; domaine visé `
 - **La doctrine** : `design/doctrine/0_NORTHSTAR.html`, à lire avant toute décision de design. Ses valeurs (`--ink: #18170f`, `--maxw: 1080px`…) sont celles de son spécimen : la doctrine oui, ses hex jamais. Les décisions datées : `design/doctrine/Design Notes.md`, puis des commits qui les nomment.
 - **Le code d'un composant** : `design/PIPELINE.md`, avant d'en écrire un (tokens, primitives, composants, règles dures).
 - **Les schémas** : `design/claude-design/Pierrick Blog/` reste la référence des schémas et de leur animation (`assets/diagram.js`, « Pâte graphique* ») ; à lire avant tout schéma (Pierrick, 23/11/2026).
+- **Les outils de design** sont des pages `/ds/` (`src/pages/ds/`, en dev seulement, absentes du build de prod) : l'éditeur des covers `/ds/hero-pop-color`, les boîtes `/ds/boxes` et `/ds/tiles`, le lien `a-venir` `/ds/coming-soon`. Avant de toucher l'un de ces sujets, ouvre sa page. Pour une cover, Pierrick règle dans l'outil et l'agent recopie la recette : jamais un agent qui dessine la cover à sa place (Pierrick, 22/11/2026). La méthode d'une séance de covers est la skill `seance-covers` (`.claude/skills/`) ; un article publié qui a pu diverger de sa note du vault, la skill `synchronise-article`.
 - **Vérifier un rendu** : `harness captures`, puis un sous-agent qui regarde (skill `/harness:verification-visuelle`) ; jamais une capture lue dans ton propre fil. Tes captures jetables vont dans `.screenshots/` (gitignored).
 
 ### Ce qui est décidé
