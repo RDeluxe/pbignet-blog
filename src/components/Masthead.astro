@@ -23,7 +23,7 @@ interface Props {
 
 const { currentPath } = Astro.props
 const [latest] = await getWorks()
-const ident = ['P. Bignet', 'Lyon 45.76N 4.83E', latest && `Filed ${formatMonth(latest.versions[0].data.pubDate)}`]
+const ident = ['P. Bignet', 'Nantes 47.21N 1.55E', latest && `Filed ${formatMonth(latest.versions[0].data.pubDate)}`]
   .filter(Boolean)
   .join(' · ')
 ---
