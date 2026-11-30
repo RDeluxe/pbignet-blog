@@ -1,0 +1,214 @@
+---
+title: Accelerate, slowly
+description: Super productive one day, completely off the pace the next. With an agent harness, that's normal, and there's no shortcut.
+pubDate: 2026-11-27
+tag: Essay
+readTime: 8
+lang: en
+translation: slowly-accelerate
+tags:
+  - AI
+  - reflexion
+cover:
+  kind: video-dither
+  video: /writing/c-est-le-moment-de-perdre-du-temps/gaines-flow.mp4
+  src: /writing/c-est-le-moment-de-perdre-du-temps/gaines-flow.jpg
+  alt: Electrical conduits hanging from a wall on a building site, a tit perched on a cable, a mountain stream at the foot of the wall
+  word: Accelerate, slowly
+  titleX: 12.9%
+  titleY: 16%
+  titleInk: dark
+  titleScale: 0.84
+  frames:
+    - { x: 78, y: 6, w: 22, h: 63.1 }
+    - { x: 41.3, y: 31.2, w: 31, h: 19.1 }
+    - { x: 4, y: 74.4, w: 96, h: 21 }
+    - { x: 14.5, y: 55.1, w: 57.8, h: 14 }
+  framesX: 0.84
+  spot:
+    ink: [27, 26, 22]
+    paper: [237, 235, 228]
+    cell: 2
+    contrast: 1.3
+    brightness: 0
+    boil: 0.05
+    pop: false
+    fps: 12
+    speed: 1
+  widths:
+    '720':
+      titleX: 10%
+      titleY: 9%
+      titleScale: 0.74
+      titleFree: true
+      framesX: 0.8
+      framesY: 0.29
+    '1080':
+      titleX: 8%
+      titleScale: 0.71
+      framesX: 0.93
+    mobile:
+      titleX: 7%
+      titleY: 5.8%
+      titleScale: 0.84
+      framesY: 0.21
+---
+
+{% callout title="Disclaimer on the use of AI" %}
+The original (French) version of this article was written entirely by my own little hands. This English translation was made with the help of an LLM.
+{% /callout %}
+
+Few things are more frustrating than feeling like you're repeating the same move and not getting the same result.
+
+In the [real actual world of true reality](https://vimeo.com/117262221?share=copy&fl=cl&fe=ci#t=2.291), that's rare. You take an electrical wire, you strip it: if the move is the same, the result will be the same (not necessarily the right one, but the same).
+
+For a long time, that was also true in the world of software development, up to a point: some systems end up going off the rails, like a CI/CD that gets slower and slower, tech debt that makes every ticket more painful than the last, etc.
+
+These organisational problems spread like a slow poison: hard to detect at first, and never abrupt enough for anyone to decide to deal with them.
+
+But working with *agents* turns these "slow poisons" into a baseball bat to the back of the head: a codebase that grows 10, 20 or 100 times faster runs into the same problems as before, just 10, 20 or 100 times sooner.
+
+The result: the prompts and workflows that worked perfectly yesterday produce bad code today. CI times shoot up, token costs explode overnight.
+
+**It's an emotional rollercoaster: over the moon on Monday, in tears on Friday, without having changed a thing about the way you work.**
+
+## A weekend off the rails
+
+I had planned to spend last weekend switching between very real DIY and new features on my ongoing projects.
+
+{% figure src="/writing/c-est-le-moment-de-perdre-du-temps/gaines-avant.png" alt="Nook under a staircase in green plasterboard: black conduits and orange cables spill out of a junction box in a mess and hang down the wall." kind="capture" %}
+  And here I was thinking this was the problematic tangled mess
+{% /figure %}
+
+I set off confident: my *meta-harness* was working wonders: velocity, relevance, quality of the code produced... tasks flowed one after another. I pictured myself boxing in my electrical conduits and coming back to admire my agents' progress during my coffee breaks.
+
+Instead, I spent two days yelling at them (yes, I know, it's pointless, but I cracked).
+
+And yet I was doing (almost) the same thing as in the previous weeks. How did the system manage to lose the plot?
+
+Overall, the symptoms were the following:
+
+1. The agents **forgot** a lot, very quickly
+2. Many "validated" tasks **never made it to prod** or were never finished
+3. Development time for a single task **stretched over hours**, even days
+4. To a lesser extent, the **quality of the code produced was dropping**, no longer meeting my standards
+
+## My harness
+
+Long story short: my *harness* is structured around **"project manager"** agents: each one owns a "domain" (a set of projects), breaks down the work and launches other agents that write the code.
+
+{% harnessschema lang="en" label="Diagram of the harness: Pierrick talks to the project manager \"The blog\" (next to \"Home automation\" and others), which launches an ephemeral task agent with a coder and a reviewer; the site gets published and the decisions are written down in the shared Obsidian notes." /%}
+
+## Why does it break? Because it works!
+
+As soon as a system works well, we **naturally increase the quantity and complexity of what we ask it to produce**.
+
+At first my project managers handled one or two tasks in parallel, but I started asking them for a lot more: a daily retro (with points to improve), more subtasks in parallel, all sorts of brainstorming sessions... in short, they quickly found themselves in very high demand.
+
+Especially since most of my personal projects had moved into the [trust zone](a-venir): once in that zone, my code reviews usually come down to skimming, or even no review at all for the simpler topics. With that [human *bottleneck*](https://martinfowler.com/rachels-ramblings/code-review.html) gone, the number of features to produce jumps all at once.
+
+### The limits of hardware
+
+Except that, with 10 agents on the same machine — an old quad-core with 16 GB of RAM — things get ugly fast. Adding a second node (an old laptop that was lying around) wasn't enough.
+
+In reality, **your hardware simply cannot keep up with the speed of your agents** (in the end, you're closer to your server than to the LLMs).
+
+The only solution is to accept going slower and to prioritise (or to spend insane amounts on cloud). I had to set up a queue system to make sure the machines wouldn't hit saturation (a machine-wide OOM leading to a reset of the agents).
+
+### The limits of context
+
+In the early dawn of my harness (that is, a few weeks ago), I had gone for a naive approach to context and memory management: each project manager kept a `JOURNAL.md`, fairly structured, holding the important information from our exchanges: a new request from me, task follow-up, closing a topic, etc.
+
+Every time it picked things back up, the agent read the last few lines, and as long as the number of projects in parallel stayed reasonable, it went fine: the journal filled up slowly enough for the system to be viable.
+
+But with more sub-agents in parallel, on top of the other project managers, all talking to each other through a messaging system, the journal fills up far too quickly and the number of turns in its window explodes.
+
+**The agent then gets "compacted" more often, which is never good, and it tends to stop reading far enough back in its journal.**
+
+All of this creates memory gaps and a strong dissonance between the human, who remembers having handled a topic, and the project manager, who — unless explicitly asked — no longer has the faintest idea about it.
+
+The result: requests from me never get read again, and topics that were started never get finished.
+
+### The limits of file-based
+
+To solve these tracking problems, but also performance ones, I finally took the plunge and decided to rely less on files, and more on structured data.
+
+A node API became the heart of my `cli` and I turned the markdown journal into a combination of structured data in a PostgreSQL table and Beads for task management, served by the API.
+
+**Structuring better also let me track better**: tasks and requests now carry an identifier, passed through the telemetry, which lets me measure costs and durations more quickly.
+
+{% callout title="He's often right, our friend Steve Yegge" %}
+Reading [his articles](https://steve-yegge.medium.com/) on Gas Town and Beads last year, I admittedly took him for a bit of a madman, but I have to say he's often right when he claims to be "a year ahead of everyone else"
+{% /callout %}
+
+### The limits of self-improvement
+
+A harness needs maintenance. And naturally, we call agents to the rescue. Unfortunately, one of the main problems is that agents tend **to work by addition, not by subtraction**.
+
+> "Gas Town is also expensive as hell."
+>
+> Steve Yegge
+
+My project managers run a retro for me every night, feeding a list of improvements (often relevant ones), and every week led to around a hundred small improvements being created in the backlog.
+
+The solutions the agents came up with always revolved around adding extra rules, adding a few lines to the documents that describe the system.
+
+Taken individually, each addition made sense: each one was justified by an incident, each one answers a real problem.
+
+But this pile-up made the size of the documents at the heart of the harness explode, and with it the agents' initial context: **the important rules fall through the cracks, and — worse — the lack of a global view can lead to the opposite of the behaviour you wanted.**
+
+These early additions are deceptive because at first their impact is positive and immediate, the curve only reversing past a certain threshold and level of complexity, like a new kind of "tech" debt: **building an "always-on" harness or a factory has nothing to do with managing a small harness.**
+
+In my case, the agents had quoted me so much in the rules ("Pierrick said that ... on the ...") that **my word had become gospel**. None of my project managers questioned it, and they just executed without thinking.
+
+{% barchart label="Two bar charts, in tokens, from 15/10 to 22/11: harness.md goes from 8,040 to 13,864 then 8,669, role-secondmate.md from 3,144 to 8,469 then 4,972 after the refactoring of 21/11." panels=[{"title":"harness.md","subtitle":"the reference","unit":"in tokens","rows":[{"label":"15/10","value":8040},{"label":"1/11","value":10004},{"label":"15/11","value":13148},{"label":"20/11","value":13864},{"label":"22/11","value":8669,"highlight":true,"note":"refactoring of 21/11"}]},{"title":"role-secondmate.md","subtitle":"the project manager's job","unit":"in tokens","rows":[{"label":"15/10","value":3144},{"label":"1/11","value":5912},{"label":"15/11","value":7842},{"label":"20/11","value":8469},{"label":"22/11","value":4972,"highlight":true,"note":"refactoring of 21/11"}]}] /%}
+
+### The limits of the interface
+
+I am personally **convinced that "chats" are the worst possible UX for managing a multitude of agents**, or even just a single project-manager type agent.
+
+Once again, it's the number of topics in parallel that makes a change of interface necessary: how would you go about it if you had to keep someone up to date on 5 workstreams in parallel, while making sure she never has to scroll (because too many system messages have come in since)?
+
+Yep, you'd **copy the message again and again into every one of your replies**. As state-management interfaces go, we've seen better. And that's a lot of tokens spent for nothing.
+
+The solution, once again, came from structuring the data (states are stored in the DB) and building custom screens.
+
+{% figure src="/writing/c-est-le-moment-de-perdre-du-temps/dents-de-scie-olympe-attente.png" alt="Olympe's interface: the list of each project manager's blockers." kind="capture" %}
+Each project manager shows me its blockers
+{% /figure %}
+
+{% figure src="/writing/c-est-le-moment-de-perdre-du-temps/dents-de-scie-olympe-questions.png" alt="Olympe's interface: the agents' open questions, with their context, to be answered from the keyboard." kind="capture" %}
+I worked on a UX (fully keyboard-compatible) so I can answer dozens of questions without opening another app, several days after working on a topic: all the necessary context is there (including videos and screenshots)
+{% /figure %}
+
+## Don't look for a shortcut
+
+At the end of the weekend, my keyboard covered in plaster dust, I let out a long sigh of satisfaction when my agents finally got back to a normal pace.
+
+At this point, you're surely wondering why I wasted so much time fixing a *harness* that's clearly far from the state of the art (which moves every 2 hours) instead of producing value, when I could have picked from the plethora of ADEs (T3, Orca, etc.).
+
+It's because I am **deeply convinced that *agentic engineering*, agent-assisted development, is no different from the other technologies we've had to learn in our careers as developers.**
+
+{% figure src="/writing/c-est-le-moment-de-perdre-du-temps/tweet.png" alt="Tweet by John Crickett (@johncrickett), 24 November 2026: skill erosion due to AI is a choice, depending on whether you use it to get better or let it do everything." kind="capture" %}
+While the responsibility for not squeezing employees like lemons lies with employers, every developer has to take this issue into her own hands today.
+{% /figure %}
+
+A good frontend developer knows the ins and outs of HTML, CSS and JS, which is why they can compare React, Solid and Vue. And I've never met a good back-end developer who skipped data modelling.
+
+I've always worked this way: I believe that understanding how a technology works and how to use it as well as possible is a strength, and that this learning will pay off in the years to come.
+
+And to understand, you have to do.
+
+Building my harness gives me the keys to **know its limits and its advantages** compared to the other ADEs, to be able to **criticise and improve them**. But it also means getting my hands dirty with *context engineering* and *prompt engineering*.
+
+It means **doing and undoing, doing and redoing**. Spending weekends and evenings being frustrated by systems that don't work, all while knowing that the devs around me are surely shipping faster, because they're not "wasting" that time.
+
+Making peace with going slower today, to go much faster tomorrow.
+
+> "If you want to go fast, go deep first."
+>
+> [Lauren Tan](https://x.com/poteto)
+
+{% figure src="/writing/c-est-le-moment-de-perdre-du-temps/dents-de-scie-gaines-rangees.jpg" alt="The same nook, tidied up: the black conduits form a single bundle fixed to metal brackets along the slope of the ceiling, the orange cables are coiled at the top right, and a stepladder, a spirit level, a hammer and a drill lie on the floor." kind="capture" %}
+Don't worry, I untangled that mess too
+{% /figure %}
