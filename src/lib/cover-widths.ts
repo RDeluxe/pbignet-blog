@@ -1,38 +1,50 @@
 /**
- * A cover's four widths: 1440 (the cover's own fields), 1080, 720 and mobile, each with its
- * whole setting, frames and their looks included. A width not set takes the one above it:
+ * A cover's seven widths: 1440 (the cover's own fields), 3840, 2560, 1920, 1080, 720 and mobile, each
+ * with its whole setting, frames and their looks included. A width not set takes the one
+ * next to it on 1440's side, 3840 taking 2560, 2560 taking 1920 and 1920 taking 1440 as the narrower ones do:
  * its fields in the post are only what differs (`cover.widths`, content.config.ts).
  *
  * The ranges follow the cover's own breakpoints: the title's mobile placement at 700px, and
- * the framed cover stacking at 860px (inside 720).
+ * the framed cover stacking at 860px (inside 720). The big screens': 1920 from 1700px, 2560
+ * from 2240px, 3840 from 3200px.
  */
 import type { CoverFrame } from './frame-looks'
 
-export const WIDTHS = ['1440', '1080', '720', 'mobile'] as const
+/** 1440 first, the cover itself; then each width after the one it takes */
+export const WIDTHS = ['1440', '1920', '2560', '3840', '1080', '720', 'mobile'] as const
 export type Width = typeof WIDTHS[number]
 
+/** the widths from the widest down, as the cover tool shows them */
+export const BY_SIZE: readonly Width[] = ['3840', '2560', '1920', '1440', '1080', '720', 'mobile']
+
 /** the width a width takes when it is not set */
-export const ABOVE: Record<Width, Width | null> = { 1440: null, 1080: '1440', 720: '1080', mobile: '720' }
+export const ABOVE: Record<Width, Width | null> = { 1440: null, 1920: '1440', 2560: '1920', 3840: '2560', 1080: '1440', 720: '1080', mobile: '720' }
 
-/** each width's narrowest edge: a width runs from it down to the next one's */
-export const MAX_PX: Record<Width, number | null> = { 1440: null, 1080: 1260, 720: 900, mobile: 700 }
-
-/** the media query of each width but 1440, narrowest last: the cascade the CSS follows too */
-export const MEDIA: Record<Exclude<Width, '1440'>, string> = {
-  1080: '(max-width: 1260px)',
-  720: '(max-width: 900px)',
-  mobile: '(max-width: 700px)',
-}
+/**
+ * The media query of each width but 1440, in WIDTHS' order, the furthest from 1440 last on
+ * each side: the cascade the CSS follows too. An object's number keys run in their own order, so this one is a list.
+ */
+export const MEDIA: readonly (readonly [Exclude<Width, '1440'>, string])[] = [
+  ['1920', '(min-width: 1700px)'],
+  ['2560', '(min-width: 2240px)'],
+  ['3840', '(min-width: 3200px)'],
+  ['1080', '(max-width: 1260px)'],
+  ['720', '(max-width: 900px)'],
+  ['mobile', '(max-width: 700px)'],
+]
 
 /** the viewport each width is seen at in the cover tool */
 export const VIEWPORT: Record<Width, { w: number, h: number }> = {
+  3840: { w: 3840, h: 2160 },
+  2560: { w: 2560, h: 1440 },
+  1920: { w: 1920, h: 1080 },
   1440: { w: 1440, h: 900 },
   1080: { w: 1080, h: 760 },
   720: { w: 720, h: 1000 },
   mobile: { w: 390, h: 844 },
 }
 
-export const LABEL: Record<Width, string> = { 1440: '1440', 1080: '1080', 720: '720', mobile: 'Mobile' }
+export const LABEL: Record<Width, string> = { 3840: '3840', 2560: '2560', 1920: '1920', 1440: '1440', 1080: '1080', 720: '720', mobile: 'Mobile' }
 
 /** the width a viewport this wide shows */
 export function widthAt(px: number): Width {
@@ -40,7 +52,13 @@ export function widthAt(px: number): Width {
     return 'mobile'
   if (px <= 900)
     return '720'
-  return px <= 1260 ? '1080' : '1440'
+  if (px <= 1260)
+    return '1080'
+  if (px >= 3200)
+    return '3840'
+  if (px >= 2240)
+    return '2560'
+  return px >= 1700 ? '1920' : '1440'
 }
 
 /** what a width can set: everything of the cover but its media and its words under the title */
@@ -171,6 +189,14 @@ export const hasSetting = (own: WidthOverride): boolean => Object.keys(own).some
 export function viewWidth(): Width | null {
   const v = new URLSearchParams(location.search).get('view')
   return (WIDTHS as readonly string[]).includes(v ?? '') ? v as Width : null
+}
+
+/**
+ * The width the cover tool sets on opening: a view's own, or else the one this window shows,
+ * so that the cover on the page is the one this screen gets
+ */
+export function startWidth(): Width {
+  return viewWidth() ?? widthAt(innerWidth)
 }
 
 /** the cover tool's events: the width being set, and a change of the work at a width */

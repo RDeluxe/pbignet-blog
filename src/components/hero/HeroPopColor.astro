@@ -28,7 +28,7 @@ import type { CoverFrame } from '../../lib/frame-looks'
  */
 import type { SpotColor, SpotGround, SpotMask } from '../../lib/spot-hero'
 import { resolveWidths, WIDTHS } from '../../lib/cover-widths'
-import { frameMasks, ROOM_FROM, TITLE_ROOM } from '../../lib/frame-looks'
+import { frameMasks } from '../../lib/frame-looks'
 import { imageRatio } from '../../lib/image-ratio'
 
 export type { CoverFrame, FrameLook } from '../../lib/frame-looks'
@@ -173,7 +173,6 @@ const vars = {
   ...(titleScale != null && { phTitleScale: titleScale }),
   ...(framed && { phRatio: ratio, phFramesX: framesX, phFramesY: framesY }),
   // the image pushed to the right leaves the title the paper on its left, and no more
-  ...(framed && framesX >= ROOM_FROM && { phTitleRoom: TITLE_ROOM }),
 }
 
 // a frame that carries a look is a zone of the engine, after the recipe's own zones
@@ -223,7 +222,6 @@ if (widthsOn) {
       [`phInk-${w}`]: `var(--cover-ink-${l.titleInk ?? titleInk})`,
       ...(l.titleScale != null && { [`phTitleScale-${w}`]: l.titleScale }),
       ...(framed && { [`phFramesX-${w}`]: wFramesX, [`phFramesY-${w}`]: wFramesY }),
-      ...(framed && wFramesX >= ROOM_FROM && { [`phTitleRoom-${w}`]: TITLE_ROOM }),
     }
     const wOwn = wSpot.masks ?? []
     widthOwn[w] = wOwn.length
@@ -361,7 +359,7 @@ const styleVars = widthsOn ? { ...widthVars, ...(framed && { phRatio: ratio }) }
 import type { CoverFrame } from '../../lib/frame-looks'
 import type { SpotHeroHandle, SpotMask } from '../../lib/spot-hero'
 import { MEDIA } from '../../lib/cover-widths'
-import { frameMasks, ROOM_FROM, TITLE_ROOM } from '../../lib/frame-looks'
+import { frameMasks } from '../../lib/frame-looks'
 import { mount, SPOT_DEFAULTS } from '../../lib/spot-hero'
 import { Topo } from '../../scripts/texture'
 
@@ -434,7 +432,6 @@ function holdFrames(hero: HTMLElement, stage: HTMLElement, handle: SpotHeroHandl
     setFramesX(x: number) {
       layout.framesX = x
       setVar(hero, '--phFramesX', String(x))
-      setVar(hero, '--phTitleRoom', x >= ROOM_FROM ? TITLE_ROOM : null)
       told()
     },
     setFramesY(y: number) {
@@ -458,7 +455,7 @@ function byWidth(hero: HTMLElement, onChange: (recipe: Record<string, unknown>) 
   if (!hero.dataset.recipes)
     return null
   const recipes = JSON.parse(hero.dataset.recipes) as Record<string, Record<string, unknown>>
-  const queries = Object.entries(MEDIA).map(([w, q]) => [w, matchMedia(q)] as const)
+  const queries = MEDIA.map(([w, q]) => [w, matchMedia(q)] as const)
   const at = () => queries.filter(([, m]) => m.matches).at(-1)?.[0] ?? '1440'
   for (const [, m] of queries)
     m.addEventListener('change', () => onChange(recipes[at()]))
@@ -585,10 +582,10 @@ document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
   .post-hero[data-framed] .ph-vcap,
   .post-hero[data-framed] .ph-cue { color: var(--cover-ink-dark); }
   .post-hero[data-framed] .ph-sub .sm { color: var(--ink-3); }
-  /* the title keeps to the paper left of the image by wrapping in it; its size is its own
-     setting only (titleScale), never the room: the image's place must not make it jump */
+  /* the title breaks only where its words say (Enter in the cover tool, width by width): the
+     image's place never changes it. The cover's edge is the one safety net */
   .post-hero[data-framed] .ph-word {
-    max-width: min(60%, var(--phTitleRoom, 60%));
+    max-width: calc(100% - var(--phTitleX, 0%) - var(--gutter));
     font-size: calc(var(--fs-cover) * var(--phTitleScale, 1));
   }
 
@@ -816,7 +813,7 @@ document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
   /* A cover set width by width (`widths`): the vars each width wrote under its own name
      become the ones the rules above read, one media query per width, narrowest last; a
      width's frames and words show at that width only. A var a width leaves unset falls
-     back where it is read (`--phTitleScale`, `--phTitleRoom`). */
+     back where it is read (`--phTitleScale`). */
   .post-hero[data-widths],
   .hero-fade[data-widths] {
     --phGround: var(--phGround-1440);
@@ -827,12 +824,62 @@ document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
     --phTitleScale: var(--phTitleScale-1440);
     --phFramesX: var(--phFramesX-1440);
     --phFramesY: var(--phFramesY-1440);
-    --phTitleRoom: var(--phTitleRoom-1440);
     --phClip: var(--phClip-1440);
     --phInk: var(--phInk-1440);
   }
   .post-hero[data-widths] [data-fw] { display: none; }
   .post-hero[data-widths] [data-fw~='1440'] { display: inline; }
+  @media (min-width: 1700px) {
+    .post-hero[data-widths],
+    .hero-fade[data-widths] {
+      --phGround: var(--phGround-1920);
+      --phHeight: var(--phHeight-1920);
+      --phTitleX: var(--phTitleX-1920);
+      --phTitleYBase: var(--phTitleY-1920);
+      --phTitleYMobile: var(--phTitleY-1920);
+      --phTitleScale: var(--phTitleScale-1920);
+      --phFramesX: var(--phFramesX-1920);
+      --phFramesY: var(--phFramesY-1920);
+      --phClip: var(--phClip-1920);
+      --phInk: var(--phInk-1920);
+    }
+    .post-hero[data-widths] [data-fw] { display: none; }
+    .post-hero[data-widths] [data-fw~='1920'] { display: inline; }
+  }
+  @media (min-width: 2240px) {
+    .post-hero[data-widths],
+    .hero-fade[data-widths] {
+      --phGround: var(--phGround-2560);
+      --phHeight: var(--phHeight-2560);
+      --phTitleX: var(--phTitleX-2560);
+      --phTitleYBase: var(--phTitleY-2560);
+      --phTitleYMobile: var(--phTitleY-2560);
+      --phTitleScale: var(--phTitleScale-2560);
+      --phFramesX: var(--phFramesX-2560);
+      --phFramesY: var(--phFramesY-2560);
+      --phClip: var(--phClip-2560);
+      --phInk: var(--phInk-2560);
+    }
+    .post-hero[data-widths] [data-fw] { display: none; }
+    .post-hero[data-widths] [data-fw~='2560'] { display: inline; }
+  }
+  @media (min-width: 3200px) {
+    .post-hero[data-widths],
+    .hero-fade[data-widths] {
+      --phGround: var(--phGround-3840);
+      --phHeight: var(--phHeight-3840);
+      --phTitleX: var(--phTitleX-3840);
+      --phTitleYBase: var(--phTitleY-3840);
+      --phTitleYMobile: var(--phTitleY-3840);
+      --phTitleScale: var(--phTitleScale-3840);
+      --phFramesX: var(--phFramesX-3840);
+      --phFramesY: var(--phFramesY-3840);
+      --phClip: var(--phClip-3840);
+      --phInk: var(--phInk-3840);
+    }
+    .post-hero[data-widths] [data-fw] { display: none; }
+    .post-hero[data-widths] [data-fw~='3840'] { display: inline; }
+  }
   @media (max-width: 1260px) {
     .post-hero[data-widths],
     .hero-fade[data-widths] {
@@ -844,7 +891,6 @@ document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
       --phTitleScale: var(--phTitleScale-1080);
       --phFramesX: var(--phFramesX-1080);
       --phFramesY: var(--phFramesY-1080);
-      --phTitleRoom: var(--phTitleRoom-1080);
       --phClip: var(--phClip-1080);
       --phInk: var(--phInk-1080);
     }
@@ -862,7 +908,6 @@ document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
       --phTitleScale: var(--phTitleScale-720);
       --phFramesX: var(--phFramesX-720);
       --phFramesY: var(--phFramesY-720);
-      --phTitleRoom: var(--phTitleRoom-720);
       --phClip: var(--phClip-720);
       --phInk: var(--phInk-720);
     }
@@ -880,7 +925,6 @@ document.querySelectorAll<HTMLElement>('.post-hero').forEach((hero) => {
       --phTitleScale: var(--phTitleScale-mobile);
       --phFramesX: var(--phFramesX-mobile);
       --phFramesY: var(--phFramesY-mobile);
-      --phTitleRoom: var(--phTitleRoom-mobile);
       --phClip: var(--phClip-mobile);
       --phInk: var(--phInk-mobile);
     }

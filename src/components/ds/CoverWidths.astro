@@ -1,15 +1,16 @@
 ---
 /**
- * CoverWidths — the cover tool's four widths, one under the other: 1440, 1080, 720 and mobile.
+ * CoverWidths — the cover tool's seven widths, one under the other: 3840, 2560, 1920, 1440, 1080, 720 and mobile.
  *
  * A designer's tool, dev only (CoverTool). Each width is the tool's own page seen in a frame
  * of that width (`?view=<w>`), its real breakpoints and all, scaled down only when wider than
- * the column. Clicking a width makes it the one being set: the panel (SpotTweaks) and the
- * frame editor take its setting, and the cover on the page shows it. A width not set takes
- * the one above it; « Reprendre » gives a width back to the one above (cover-widths.ts).
+ * the column. The tool opens on the width this window shows; clicking a width makes it the
+ * one being set: the panel (SpotTweaks) and the frame editor take its setting, and the cover
+ * on the page shows it. A width not set takes the one above it; « Reprendre » gives a width
+ * back to the one above (cover-widths.ts).
  */
 import type { FileWidths } from '../../lib/cover-widths'
-import { ABOVE, LABEL, VIEWPORT, WIDTHS } from '../../lib/cover-widths'
+import { ABOVE, BY_SIZE, LABEL, VIEWPORT } from '../../lib/cover-widths'
 
 interface Props {
   /** the hero type mounted: the panel's work is kept per type */
@@ -30,7 +31,7 @@ const { kind, widths, frameKey } = Astro.props
   data-widths={JSON.stringify(widths)}
   data-frame-key={frameKey}
 >
-  {WIDTHS.map(w => (
+  {BY_SIZE.map(w => (
     <div class="cw-card" data-w={w} data-on={w === '1440' ? '' : undefined} style={`--cw-w: ${VIEWPORT[w].w}; --cw-h: ${VIEWPORT[w].h}`}>
       <header class="cw-head">
         <span class="cw-name">{LABEL[w]}{w !== 'mobile' && ' px'}</span>
@@ -48,7 +49,7 @@ const { kind, widths, frameKey } = Astro.props
 
 <script>
 import type { FileWidths, Width } from '../../lib/cover-widths'
-import { ABOVE, contentColumn, FRAME_KEYS, INHERIT, inkBox, LABEL, ownAt, VIEWPORT, viewWidth, WIDTH_EVENT, widthKey, WORK_EVENT } from '../../lib/cover-widths'
+import { ABOVE, contentColumn, FRAME_KEYS, INHERIT, inkBox, LABEL, ownAt, startWidth, VIEWPORT, viewWidth, WIDTH_EVENT, widthKey, WORK_EVENT } from '../../lib/cover-widths'
 
 const root = document.querySelector<HTMLElement>('.cw')
 if (root && viewWidth()) {
@@ -65,7 +66,8 @@ else if (root) {
   const frameKey = root.dataset.frameKey
   const cards = [...root.querySelectorAll<HTMLElement>('.cw-card')]
   const scope = [...root.attributes].find(a => a.name.startsWith('data-astro-cid'))?.name
-  let active: Width = '1440'
+  // the width this window shows: the cover on the page is then this screen's own
+  let active: Width = startWidth()
 
   /* each width's view: this page at that width, its frame scaled to the column */
   for (const card of cards) {

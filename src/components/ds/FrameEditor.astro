@@ -137,7 +137,7 @@ const tones = [
 <script>
 import type { FileWidths, Width } from '../../lib/cover-widths'
 import type { CoverFrame } from '../hero/HeroPopColor.astro'
-import { viewWidth, WIDTH_EVENT, widthKey, WORK_EVENT, workAt } from '../../lib/cover-widths'
+import { startWidth, viewWidth, WIDTH_EVENT, widthKey, WORK_EVENT, workAt } from '../../lib/cover-widths'
 import { hasLook } from '../../lib/frame-looks'
 
 type FramedHero = HTMLElement & { setFrames?: (f: CoverFrame[]) => void, setFramesX?: (x: number) => void, setFramesY?: (y: number) => void }
@@ -160,7 +160,7 @@ if (root) {
   const file = JSON.parse(root.dataset.widths ?? '{}') as FileWidths
   // the width being set: the strip's (cover:width), or the one this page is a view of
   const view = viewWidth()
-  let width: Width = view ?? '1440'
+  let width: Width = startWidth()
   let key = widthKey(base, width)
   const board = root.querySelector<HTMLElement>('.fe-board')!
   const layer = root.querySelector<HTMLElement>('.fe-rects')!

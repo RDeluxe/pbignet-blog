@@ -178,7 +178,7 @@ const posts = import.meta.env.DEV
 <script>
   import type { FileWidths, Width, WidthOverride } from '../../lib/cover-widths'
   import type { SpotGround, SpotHeroHandle, SpotHeroOptions, SpotMask } from '../../lib/spot-hero'
-  import { ABOVE, contentColumn, hasFrames, hasSetting, inkBox, LABEL, ownAt, viewWidth, WIDTH_EVENT, widthKey, WIDTHS, WORK_EVENT, workAt } from '../../lib/cover-widths'
+  import { ABOVE, contentColumn, hasFrames, hasSetting, inkBox, LABEL, ownAt, startWidth, viewWidth, WIDTH_EVENT, widthKey, WIDTHS, WORK_EVENT, workAt } from '../../lib/cover-widths'
   import { traceZone } from '../../lib/spot-hero'
   import { Topo } from '../../scripts/texture'
 
@@ -255,11 +255,11 @@ const posts = import.meta.env.DEV
   } | null
   // one state per type of hero: a pop-color's colour means nothing to a framed video
   const STORAGE_KEY = TOOL ? `tweaks-ds-cover-tool.${TOOL.kind}.${location.pathname}.v1` : 'tweaks-ds-hero-pop-color.v3'
-  /* the cover tool sets four widths, each its own state over the one above (cover-widths.ts):
+  /* the cover tool sets seven widths, each its own state over the one above (cover-widths.ts):
        the width being set (the strip's, `cover:width`), or the one this page is a view of */
   const FILE: FileWidths = TOOL?.widths ?? {}
   const VIEW = TOOL ? viewWidth() : null
-  let width: Width = VIEW ?? '1440'
+  let width: Width = TOOL ? startWidth() : '1440'
   interface FrameWork { frames: Record<string, unknown>[], framesX: number, framesY?: number }
 
   /** a zone in the editor: `off` keeps it in the list but out of the render and the recipe */
@@ -321,6 +321,14 @@ const posts = import.meta.env.DEV
   const fade = hero?.nextElementSibling instanceof HTMLElement && hero.nextElementSibling.classList.contains('hero-fade')
     ? hero.nextElementSibling
     : null
+
+  /**
+   * The height the page mounted the cover with. One the panel cannot read (the default,
+   * `min(92vh, 880px)`) stays on the cover while the slider sits on its fallback, 100: Save
+   * keeps it in the file then (cover-save.mjs, `unread`), so the tool shows the post as it is.
+   */
+  const MOUNTED_H = hero?.style.getPropertyValue('--phHeight').trim() || undefined
+  const MOUNTED_H_UNREAD = MOUNTED_H != null && !/^[\d.]+vh$/.test(MOUNTED_H)
 
   function hexToRgb(h: string): Rgb {
     const s = h.replace('#', '')
@@ -676,7 +684,7 @@ const posts = import.meta.env.DEV
 
     /* les variables du composant sont posées en inline par define:vars — on les
          réécrit au même endroit, sur le hero ET sur son hero-fade */
-    const h = `${s.coverH}vh`
+    const h = s.coverH === 100 && MOUNTED_H_UNREAD ? MOUNTED_H! : `${s.coverH}vh`
     const heightChanged = hero.style.getPropertyValue('--phHeight') !== h
     // …and on each element of the hero that carries them: there, the hero's would not reach
     const hosts = new Set([hero, fade, ...hero.querySelectorAll<HTMLElement>('[style*="--ph"]')])

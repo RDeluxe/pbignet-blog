@@ -20,13 +20,6 @@ export interface CoverFrame {
   look?: FrameLook
 }
 
-/**
- * The image pushed this far right (`framesX`) leaves the title the paper on its left, and no
- * more: the title's room, which caps its width (the title wraps in it; its size stays its own).
- */
-export const ROOM_FROM = 0.75
-export const TITLE_ROOM = 'calc((100cqw - 2 * var(--gutter) - var(--ph-stage-w)) * var(--phFramesX) - var(--gutter))'
-
 /** how far a frame's zone runs past the frame, in percent of the image */
 const BLEED = 1
 
