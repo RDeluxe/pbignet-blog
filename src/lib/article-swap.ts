@@ -6,7 +6,9 @@
  *
  * - `article:in`, the new <article> is in the page, before the wave plays: mount it, so the
  *   cover already moves behind the wave;
- * - `article:out`, the old one is gone, after the wave: let go of what was mounted on it.
+ * - `article:out`, the old one is leaving: let go of what was mounted on it. It is told as
+ *   the wave starts, the old article still pinned under it, but the wave starts at the
+ *   title: nothing above it, the cover, shows any more.
  */
 export const ARTICLE_IN = 'article:in'
 export const ARTICLE_OUT = 'article:out'

@@ -201,8 +201,11 @@ const { versions, current } = Astro.props
         from.setAttribute('aria-hidden', 'true')
         from.after(to)
       }
-      // the fetched article's scripts never run: its cover and charts are mounted from here
+      // the fetched article's scripts never run: its cover and charts are mounted from here.
+      // The old article lets go of its own at once: under the wave, only what lies below
+      // its title still shows, never its cover
       tell(ARTICLE_IN, to)
+      tell(ARTICLE_OUT, from)
       document.title = doc.title
       document.querySelector('link[rel=canonical]')?.setAttribute('href', doc.querySelector('link[rel=canonical]')?.getAttribute('href') ?? url)
       const barTitle = document.querySelector<HTMLElement>('.tb-title')
@@ -225,7 +228,6 @@ const { versions, current } = Astro.props
           from.remove()
         }
       }
-      tell(ARTICLE_OUT, from)
     }
     catch {
       location.href = url
