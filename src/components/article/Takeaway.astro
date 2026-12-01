@@ -1,0 +1,326 @@
+---
+/**
+ * Takeaway — what a post leaves its reader, as a list: « À retenir » under a section, folded,
+ * and the TL;DR at the head of a post, open. Tried on `/ds/takeaways` and settled by Pierrick
+ * on 2026-12-01 (`Design Notes.md`, « Takeaways »).
+ *
+ * - `retenir`: a foldout. Closed, it says what it holds, so that it asks to be opened: its
+ *   label in an accent tab on the top rule, a cross, a leader of dots to the count, the first
+ *   point in italics fading out under them. The hover fills it with boiling dither (the
+ *   buttons' doctrine) and the dots march; once, as it comes into view, the cross turns and
+ *   the first point comes in, in the trame. Open, its points come in the trame, top first,
+ *   the trame of « la vague » (`lib/trame.ts`).
+ * - `tldr`: the post's thesis, open, between two rules, read at the body's size.
+ *
+ * The label is not a mono capital eyebrow: five « À retenir » on one page would break the
+ * three the rule allows. It is set as the callout's title (sans bold).
+ *
+ * A `<details>`: without JS it opens and closes as is. Reduced motion: nothing moves.
+ */
+interface Props {
+  kind?: 'retenir' | 'tldr'
+  /** the post's language: the label and the count follow it (French by default) */
+  lang?: 'fr' | 'en'
+  /** the label, when the default does not fit */
+  label?: string
+}
+
+const { kind = 'retenir', lang = 'fr' } = Astro.props
+const LABELS = { retenir: { fr: 'À retenir', en: 'Takeaways' }, tldr: { fr: 'TL;DR', en: 'TL;DR' } }
+const label = Astro.props.label ?? LABELS[kind][lang]
+
+const html = await Astro.slots.render('default')
+const n = (html.match(/<li[\s>]/g) ?? []).length
+const count = `${n} ${n === 1 ? 'point' : 'points'}`
+
+/** the first point as plain text: its tags out, its entities back to characters */
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: '\'', nbsp: ' ' }
+const tease = (html.match(/<li[^>]*>([\s\S]*?)<\/li>/)?.[1] ?? '')
+  .replace(/<[^>]+>/g, '')
+  .replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (m, e: string) => e[0] === '#'
+    ? String.fromCodePoint(e[1].toLowerCase() === 'x' ? Number.parseInt(e.slice(2), 16) : Number(e.slice(1)))
+    : ENTITIES[e] ?? m)
+  .trim()
+---
+
+{kind === 'retenir'
+  ? (
+      <details class="tk" data-kind="retenir">
+        <summary class="tk-sum">
+          <span class="tk-label">{label}</span>
+          <span class="tk-x" aria-hidden="true" />
+          <span class="tk-lead" aria-hidden="true" />
+          <span class="tk-count">{count}</span>
+          <span class="tk-tease" aria-hidden="true">{tease}</span>
+        </summary>
+        <div class="tk-body">
+          <div class="tk-in" set:html={html} />
+        </div>
+      </details>
+    )
+  : (
+      <aside class="tk" data-kind="tldr" aria-label={label}>
+        <p class="tk-label">{label}</p>
+        <div class="tk-in" set:html={html} />
+      </aside>
+    )}
+
+<style>
+  .tk {
+    /* the tab's height over the top rule: the label's line and its padding */
+    --tk-tab: 22px; /* TODO token */
+
+    position: relative;
+    border-top: 1px solid var(--ink);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .tk-label {
+    margin: 0;
+    font-family: var(--sans);
+    font-weight: var(--w-bold);
+    font-size: 15px; /* TODO token: --fs-callout-title, as Callout's title */
+    color: var(--ink);
+  }
+
+  /* ── retenir: the closed row ───────────────────────────────────────────── */
+
+  .tk-sum {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    column-gap: var(--space-s);
+    padding: var(--space-s) var(--space-xs);
+    cursor: pointer;
+    list-style: none;
+    transition: background-color var(--dur-base);
+  }
+  .tk-sum::-webkit-details-marker { display: none; }
+  .tk-sum:focus-visible { outline: 1px solid var(--ink); outline-offset: -1px; }
+
+  /* the hover fills the whole closed block with the trame, three frames held in turn: it
+     boils, it never cross-fades nor blinks (the tiles are drawn by the script) */
+  .tk-sum:focus-visible {
+    background-color: var(--paper-2);
+  }
+  /* a pointer that hovers only: on touch, :hover would stay on after the tap */
+  @media (hover: hover) {
+    .tk-sum:hover {
+      background-color: var(--paper-2);
+    }
+    .tk[data-boil] .tk-sum:hover {
+      background-color: transparent;
+      background-image: var(--tk-boil-0);
+      animation: tk-boil 0.3s steps(1, end) infinite;
+    }
+    .tk-sum:hover .tk-x { transform: rotate(90deg); }
+    .tk-sum:hover .tk-lead { animation: tk-march 0.5s steps(3) infinite; }
+  }
+  @keyframes tk-boil {
+    0% { background-image: var(--tk-boil-0); }
+    33.333% { background-image: var(--tk-boil-1); }
+    66.667%,
+    100% { background-image: var(--tk-boil-2); }
+  }
+
+  /* the label in a tab on the accent, over the top rule */
+  .tk[data-kind='retenir'] .tk-label {
+    position: absolute;
+    top: -1px;
+    left: 0;
+    transform: translateY(-100%);
+    padding: 3px var(--space-xs) 2px;
+    background: var(--accent-text);
+    color: var(--paper);
+  }
+
+  /* the registration cross: + closed, × open; it turns once as the block comes into view */
+  .tk-x {
+    width: 13px;
+    height: 13px;
+    background-image:
+      linear-gradient(var(--ink) 0 0),
+      linear-gradient(var(--ink) 0 0);
+    background-size: 1px 100%, 100% 1px;
+    background-position: center;
+    background-repeat: no-repeat;
+    transition: transform var(--dur-slow);
+  }
+  .tk[open] .tk-x { transform: rotate(45deg); }
+  .tk[data-greet] .tk-x { animation: tk-hello 0.8s cubic-bezier(0.3, 0.7, 0.2, 1); }
+  @keyframes tk-hello { from { transform: rotate(-180deg); } }
+
+  /* the leader: dots running to the count; they march on hover */
+  .tk-lead {
+    height: 4px;
+    background: radial-gradient(var(--ink-3) 1px, transparent 1.4px) 0 0 / 6px 4px repeat-x;
+  }
+  @keyframes tk-march { to { background-position-x: 6px; } }
+
+  .tk-count {
+    font-family: var(--mono);
+    font-size: var(--fs-label);
+    letter-spacing: var(--tr-label);
+    color: var(--accent-text);
+  }
+  .tk[open] .tk-count { visibility: hidden; }
+
+  /* the first point, fading out to the right: what the block holds, at a glance */
+  .tk-tease {
+    grid-column: 2 / -1;
+    margin-top: var(--space-xs);
+    overflow: hidden;
+    white-space: nowrap;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: var(--fs-callout);
+    color: var(--ink-3);
+    mask-image: linear-gradient(90deg, #000 40%, transparent 92%);
+  }
+  .tk[open] .tk-tease { display: none; }
+
+  .tk-body { overflow: hidden; }
+
+  /* ── the points (the slot's list, Markdoc's: reached through `:global`, as Callout) ── */
+
+  .tk-in {
+    padding: var(--space-xs) var(--space-xs) var(--space-ml);
+    font-family: var(--serif);
+    font-size: var(--fs-callout);
+    line-height: var(--cell);
+    color: var(--ink-2);
+  }
+  .tk-in :global(:is(ul, ol)) {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: tk;
+  }
+  .tk-in :global(li) {
+    position: relative;
+    margin: 0;
+    padding-left: calc(13px + var(--space-s));
+    counter-increment: tk;
+  }
+  .tk-in :global(li + li) { margin-top: var(--space-xs); }
+  .tk-in :global(li)::before {
+    content: counter(tk, decimal-leading-zero);
+    position: absolute;
+    left: 0;
+    top: 0.08em;
+    font-family: var(--mono);
+    font-size: var(--fs-label);
+    letter-spacing: var(--tr-label);
+    color: var(--accent-text);
+  }
+  .tk-in :global(p) { margin: 0 0 var(--space-xs); }
+  .tk-in :global(> :last-child) { margin-bottom: 0; }
+
+  /* ── tldr: the post's thesis, open, read at the body's size in full ink ── */
+
+  .tk[data-kind='tldr'] {
+    padding: var(--space-ml) 0;
+  }
+  .tk[data-kind='tldr'] .tk-label { margin-bottom: var(--space-xs); }
+  .tk[data-kind='tldr'] .tk-in {
+    padding: 0;
+    font-size: var(--fs-body);
+    line-height: var(--lh-body);
+    color: var(--ink);
+  }
+  .tk[data-kind='tldr'] .tk-in :global(li)::before { top: 0.7em; }
+
+  /* in a post, the callout's rhythm; the tab takes its height on the space above */
+  :global(.prose) .tk {
+    margin: 2.2em 0;
+  }
+  :global(.prose) .tk[data-kind='retenir'] {
+    margin-top: calc(2.2em + var(--tk-tab));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tk-x,
+    .tk-sum { transition: none; }
+    .tk-sum:hover .tk-lead,
+    .tk[data-greet] .tk-x { animation: none; }
+    .tk[data-boil] .tk-sum:hover { animation: none; }
+  }
+</style>
+
+<script>
+  import { onArticle } from '../../lib/article-swap'
+  import { boil, front, mask, still, tiles, unmask } from '../../lib/trame'
+
+  const OPEN_MS = 280
+  let boils: string[] | undefined
+  const busy = new WeakSet<HTMLElement>()
+
+  /** open: the height unfolds and the points come in the trame; closed, the reverse */
+  async function toggle(el: HTMLDetailsElement): Promise<void> {
+    const body = el.querySelector<HTMLElement>('.tk-body')!
+    const points = el.querySelector<HTMLElement>('.tk-in')!
+    busy.add(el)
+    if (!el.open) {
+      el.open = true
+      mask(points, () => -1)
+      const unfold = body.animate([{ height: '0px' }, { height: `${body.offsetHeight}px` }], { duration: OPEN_MS, easing: 'cubic-bezier(.2,.7,.2,1)' }).finished
+      await boil(points, 560, front)
+      unmask(points)
+      await unfold
+    }
+    else {
+      await boil(points, 320, p => front(1 - p))
+      const fold = body.animate([{ height: `${body.offsetHeight}px` }, { height: '0px' }], { duration: OPEN_MS * 0.8, easing: 'cubic-bezier(.4,0,.8,.3)', fill: 'forwards' })
+      await fold.finished
+      el.open = false
+      fold.cancel()
+      unmask(points)
+    }
+    busy.delete(el)
+  }
+
+  /** once, as it comes into view: the cross turns, the first point comes in the trame */
+  async function hello(el: HTMLElement): Promise<void> {
+    const tease = el.querySelector<HTMLElement>('.tk-tease')!
+    el.dataset.greet = ''
+    setTimeout(() => delete el.dataset.greet, 900)
+    await boil(tease, 700, front)
+    unmask(tease)
+  }
+
+  const seen = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting)
+        continue
+      seen.unobserve(e.target)
+      void hello(e.target as HTMLElement)
+    }
+  }, { threshold: 0.9 })
+
+  onArticle((root) => {
+    for (const el of root.querySelectorAll<HTMLDetailsElement>('details.tk:not([data-armed])')) {
+      el.dataset.armed = ''
+      if (still())
+        continue // the native details, as is
+      if (!boils) {
+        const ink = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim()
+        boils = ink ? tiles(ink) : []
+      }
+      boils.forEach((url, k) => el.style.setProperty(`--tk-boil-${k}`, `url(${url})`))
+      if (boils.length)
+        el.dataset.boil = ''
+      const tease = el.querySelector<HTMLElement>('.tk-tease')!
+      if (!el.open) {
+        mask(tease, () => -1) // hidden until it comes into view
+        seen.observe(el)
+      }
+      el.querySelector('.tk-sum')!.addEventListener('click', (e) => {
+        e.preventDefault()
+        seen.unobserve(el)
+        unmask(tease)
+        if (!busy.has(el))
+          void toggle(el)
+      })
+    }
+  })
+</script>

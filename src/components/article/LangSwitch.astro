@@ -36,6 +36,7 @@ const { versions, current } = Astro.props
 
 <script>
   import { tellArticleIn } from '../../lib/article-swap'
+  import { BAYER4, TRAME } from '../../lib/trame'
 
   interface Anchor { h: number, frac: number, dy: number }
 
@@ -87,11 +88,8 @@ const { versions, current } = Astro.props
     front: 4, // % of the viewport: the flat
     bevel: 8, // degrees: the diagonal of the front edge across the column
     trail: 69, // % of the viewport: the dither trail behind the front
-    cell: 2, // px per dither dot
-    boil: 10, // trame steps per second
-    jitter: 0.08, // noise on the Bayer threshold: the boil's grain
+    ...TRAME, // the trame itself (cell, boil, jitter), shared with what else appears in it
   }
-  const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
 
   /** `from` is pinned where it was on screen, `to` is in the flow: the wave cuts between them */
   async function play(from: HTMLElement, to: HTMLElement): Promise<void> {

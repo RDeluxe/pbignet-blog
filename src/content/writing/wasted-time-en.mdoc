@@ -128,6 +128,12 @@ In reality, **your hardware simply cannot keep up with the speed of your agents*
 
 The only solution is to accept going slower and to prioritise (or to spend insane amounts on cloud). I had to set up a queue system to make sure the machines wouldn't hit saturation (a machine-wide OOM leading to a reset of the agents).
 
+{% retenir lang="en" %}
+- Your hardware will inevitably limit you: you have to learn to prioritise again
+- Performance optimisations in your tools are no longer *nice to have*, they're essential
+- Agents are good at optimising, up to a point
+{% /retenir %}
+
 ### The limits of context
 
 In the early dawn of my harness (that is, a few weeks ago), I had gone for a naive approach to context and memory management: each project manager kept a `JOURNAL.md`, fairly structured, holding the important information from our exchanges: a new request from me, task follow-up, closing a topic, etc.
@@ -142,6 +148,11 @@ All of this creates memory gaps and a strong dissonance between the human, who r
 
 The result: requests from me never get read again, and topics that were started never get finished.
 
+{% retenir lang="en" %}
+- When it comes to *context engineering*, what works in Cursor or your IDE stops working at the scale of a "meta-harness" or a factory
+- You should never rely on "short" memory, in the current chat, even for your project managers
+{% /retenir %}
+
 ### The limits of file-based
 
 To solve these tracking problems, but also performance ones, I finally took the plunge and decided to rely less on files, and more on structured data.
@@ -153,6 +164,11 @@ A node API became the heart of my `cli` and I turned the markdown journal into a
 {% callout title="He's often right, our friend Steve Yegge" %}
 Reading [his articles](https://steve-yegge.medium.com/) on Gas Town and Beads last year, I admittedly took him for a bit of a madman, but I have to say he's often right when he claims to be "a year ahead of everyone else"
 {% /callout %}
+
+{% retenir lang="en" %}
+- Writing to and reading from files costs more than API calls
+- Set yourself clear rules: I keep favouring files for anything a human may reread (agnosticism), but anything I never reread can become structured data in a DB
+{% /retenir %}
 
 ### The limits of self-improvement
 
@@ -176,6 +192,12 @@ In my case, the agents had quoted me so much in the rules ("Pierrick said that .
 
 {% barchart label="Two bar charts, in tokens, from 15/10 to 22/11: harness.md goes from 8,040 to 13,864 then 8,669, role-secondmate.md from 3,144 to 8,469 then 4,972 after the refactoring of 21/11." panels=[{"title":"harness.md","subtitle":"the reference","unit":"in tokens","rows":[{"label":"15/10","value":8040},{"label":"1/11","value":10004},{"label":"15/11","value":13148},{"label":"20/11","value":13864},{"label":"22/11","value":8669,"highlight":true,"note":"refactoring of 21/11"}]},{"title":"role-secondmate.md","subtitle":"the project manager's job","unit":"in tokens","rows":[{"label":"15/10","value":3144},{"label":"1/11","value":5912},{"label":"15/11","value":7842},{"label":"20/11","value":8469},{"label":"22/11","value":4972,"highlight":true,"note":"refactoring of 21/11"}]}] /%}
 
+{% retenir lang="en" %}
+- Prompt engineering scales badly
+- The maintenance and scaling recipes and techniques that apply to code don't apply the same way to agentic systems
+- Without benchmarking, you're moving blind. And since benchmarking a harness is only within reach of the giants, learn to move blind intelligently
+{% /retenir %}
+
 ### The limits of the interface
 
 I am personally **convinced that "chats" are the worst possible UX for managing a multitude of agents**, or even just a single project-manager type agent.
@@ -193,6 +215,11 @@ Each project manager shows me its blockers
 {% figure src="/writing/c-est-le-moment-de-perdre-du-temps/dents-de-scie-olympe-questions.png" alt="Olympe's interface: the agents' open questions, with their context, to be answered from the keyboard." kind="capture" %}
 I worked on a UX (fully keyboard-compatible) so I can answer dozens of questions without opening another app, several days after working on a topic: all the necessary context is there (including videos and screenshots)
 {% /figure %}
+
+{% retenir lang="en" %}
+- Chat is not a sufficient interface to run a *factory*
+- The UX to reread, understand, comment, approve and monitor will be one of the key challenges of 2027
+{% /retenir %}
 
 ## Now is the time to waste time
 

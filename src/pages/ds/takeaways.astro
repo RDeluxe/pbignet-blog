@@ -1,0 +1,62 @@
+---
+/**
+ * DS (dev only): `Takeaway`, the « À retenir » under a section (a foldout) and the TL;DR at the
+ * head of a post (open), as Pierrick settled them on 2026-12-01 (`Design Notes.md`). One real
+ * excerpt of « Le temps perdu », its own words; the hard case is in it, « Les limites du
+ * file-based », where the Steve Yegge callout and the takeaways follow each other. Then the
+ * English label, as `{% retenir lang="en" %}` sets it.
+ */
+import Takeaway from '../../components/article/Takeaway.astro'
+import Prose from '../../components/primitives/Prose.astro'
+import Section from '../../components/primitives/Section.astro'
+import Callout from '../../components/print/Callout.astro'
+import MonoLabel from '../../components/print/MonoLabel.astro'
+import BaseLayout from '../../layouts/BaseLayout.astro'
+---
+
+<BaseLayout title="Takeaways — exhale DS" ink="sepia" noindex>
+  <Section as="header" rhythm="none">
+    <MonoLabel>DS · Article · À retenir &amp; TL;DR</MonoLabel>
+  </Section>
+
+  <Prose>
+    <Takeaway kind="tldr">
+      <ul>
+        <li>Dès qu'un système fonctionne bien, on <strong>augmente naturellement la quantité et la complexité de ce qu'on lui fait produire</strong>.</li>
+        <li>Construire un « always-on » harness ou une factory n'a rien à voir avec la gestion d'un petit harness.</li>
+        <li>Accepter de perdre du temps aujourd'hui, pour aller beaucoup plus vite demain.</li>
+      </ul>
+    </Takeaway>
+    <h2>Un weekend qui déraille</h2>
+    <p>J'avais prévu de passer le weekend dernier en alternant entre bricolage bien réel et nouvelles fonctionnalités sur mes projets en cours.</p>
+    <p>[…]</p>
+    <h3>Les limites hardware</h3>
+    <p>La seule solution, c'est d'accepter d'aller moins vite et de prioriser (ou de dépenser des sommes folles en cloud). Il a fallu mettre en place un système de file d'attente afin de m'assurer que les machines n'arriveraient pas à saturation (un OOM généralisé entraînant un reset des agents).</p>
+    <Takeaway>
+      <ul>
+        <li>Votre hardware va forcément vous limiter, il faut réapprendre à prioriser</li>
+        <li>Les optimisations de performance de vos outils ne sont plus des <em>nice to have</em>, elles sont essentielles</li>
+        <li>Les agents sont doués pour optimiser, jusqu'à un certain point</li>
+      </ul>
+    </Takeaway>
+    <h3>Les limites du file-based</h3>
+    <p><strong>Mieux structurer m'a aussi permis de mieux traquer</strong> : les tâches et demandes portent maintenant un identifiant, passé dans la télémétrie, et me permettant de plus rapidement mesurer les coûts et les durées.</p>
+    <Callout title="Il a souvent raison, l'ami Steve Yegge">
+      <p>En lisant ses articles sur Gas Town et Beads l'année dernière, je le prenais certes un peu pour un fou, mais je dois avouer qu'il a souvent raison quand il dit être "un an en avance sur tout le monde".</p>
+    </Callout>
+    <Takeaway>
+      <ul>
+        <li>Écrire et lire dans des fichiers est plus coûteux que des appels API</li>
+        <li>Créez-vous des règles claires : je continue à privilégier les fichiers pour tout ce qui peut être relu par un humain (agnosticité), mais tout ce que je ne relis jamais peut se transformer en donnée structurée dans une DB</li>
+      </ul>
+    </Takeaway>
+    <h3>The limits of the interface</h3>
+    <p>The solution, once again, came from structuring the data (states are stored in the DB) and building custom screens.</p>
+    <Takeaway lang="en">
+      <ul>
+        <li>Chat is not a sufficient interface to run a <em>factory</em></li>
+        <li>The UX to reread, understand, comment, approve and monitor will be one of the key challenges of 2027</li>
+      </ul>
+    </Takeaway>
+  </Prose>
+</BaseLayout>

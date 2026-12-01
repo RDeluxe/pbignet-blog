@@ -105,3 +105,10 @@ Writing index · Article (long-form) · Photos (grid + swatches) · Now · Setup
 - **RegMarks : absolute.** Les marques appartiennent à la feuille, elles défilent avec elle. `fixed` côté repo = bug à corriger.
 - **CollCard : fond opaque var(--paper).** Le tint 2% ne survivait nulle part (la grille fusionnée le remplaçait déjà) ; alignés.
 - **.post .arrow : shim d'archive**, garde le display:none côté gold (les research/ portent encore le markup flèche) mais ce n'est PAS le composant — ne pas porter.
+
+## Takeaways — 1er décembre 2026 (« Le temps perdu », l'étalon)
+- **`Takeaway`** (`src/components/article/Takeaway.astro`), deux usages en Markdoc : `{% retenir %}` sous une section, `{% tldr %}` en tête d'article ; une liste Markdown dedans, `lang="en"` pour un article anglais.
+- **À retenir = foldout**, réglé par Pierrick sur `/ds/takeaways` : libellé dans un onglet sépia posé sur le filet ink (pas d'eyebrow mono : cinq par page casseraient la règle des trois), croix + / ×, leader de points vers le compte mono (« 3 points »), premier point en italique qui s'efface sous la ligne. Survol : **dither animé sur tout le bloc fermé** (trois trames tenues tour à tour, `steps(1)` : il bout, il ne clignote pas) et les points du leader marchent. Une fois, à l'entrée dans l'écran, la croix tourne et le premier point arrive en trame (« signe de vie »). Ouvert : le compte se cache, les points arrivent en trame, haut d'abord.
+- **Écartés** : l'aperçu des points en trame sous le bloc fermé, le compte gardé ouvert, les libellés « Les 3 points à retenir » / « Déplier ».
+- **TL;DR** : ouvert, entre deux filets, à la taille du corps et en ink plein.
+- **La trame** (Bayer 4×4, cellule 2px, boil 10/s) vit dans `src/lib/trame.ts`, partagée avec la vague du LangSwitch.

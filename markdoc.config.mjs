@@ -141,6 +141,28 @@ export default defineMarkdocConfig({
       },
     },
 
+    /**
+     * « À retenir » under a section: a foldout of its points (a Markdown list). The label
+     * and the count follow the post's language.
+     */
+    retenir: {
+      render: component('./src/components/article/Takeaway.astro'),
+      attributes: {
+        lang: { type: String, matches: ['fr', 'en'] },
+        label: { type: String },
+      },
+    },
+
+    /** the TL;DR at the head of a post: the same component, open, between two rules */
+    tldr: {
+      render: component('./src/components/article/Takeaway.astro'),
+      attributes: {
+        kind: { type: String, default: 'tldr', matches: ['tldr'] },
+        lang: { type: String, matches: ['fr', 'en'] },
+        label: { type: String },
+      },
+    },
+
     monolabel: {
       render: component('./src/components/print/MonoLabel.astro'),
       attributes: {
