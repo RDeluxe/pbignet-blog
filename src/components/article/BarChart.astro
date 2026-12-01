@@ -113,7 +113,19 @@ import { onArticle } from '../../lib/article-swap'
 
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 
-onArticle(root => root.querySelectorAll<HTMLElement>('[data-chart]').forEach((chart) => {
+// a chart never seen keeps its observer: the article the language switch takes away lets go
+// of its own
+const watching = new Set<IntersectionObserver>()
+
+onArticle((root) => {
+  if (root !== document) {
+    watching.forEach(io => io.disconnect())
+    watching.clear()
+  }
+  root.querySelectorAll<HTMLElement>('[data-chart]').forEach(arm)
+})
+
+function arm(chart: HTMLElement): void {
   if (still)
     return
   chart.dataset.state = 'armed'
@@ -122,16 +134,19 @@ onArticle(root => root.querySelectorAll<HTMLElement>('[data-chart]').forEach((ch
     void chart.offsetWidth // le navigateur enregistre l'état à zéro avant de le lever
     chart.dataset.state = 'in'
   })
-  new IntersectionObserver(
-    (entries, io) => {
+  const io = new IntersectionObserver(
+    (entries) => {
       if (!entries.some(e => e.isIntersecting))
         return
       chart.dataset.state = 'in'
       io.disconnect()
+      watching.delete(io)
     },
     { threshold: 0.35 },
-  ).observe(chart)
-}))
+  )
+  io.observe(chart)
+  watching.add(io)
+}
 </script>
 
 <style>
