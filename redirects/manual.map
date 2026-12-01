@@ -16,6 +16,11 @@
 /en/ /;
 /en /;
 
-# The post was renamed three days after it went out: its first URL keeps working. (2026-11-30)
-/writing/c-est-le-moment-de-perdre-du-temps/ /writing/slowly-accelerate/;
-/writing/c-est-le-moment-de-perdre-du-temps /writing/slowly-accelerate/;
+# The post was renamed three days after it went out (2026-11-30), then again (2026-12-01):
+# each of its URLs keeps working, straight to the last one.
+/writing/c-est-le-moment-de-perdre-du-temps/ /writing/wasted-time/;
+/writing/c-est-le-moment-de-perdre-du-temps /writing/wasted-time/;
+/writing/slowly-accelerate/ /writing/wasted-time/;
+/writing/slowly-accelerate /writing/wasted-time/;
+/writing/slowly-accelerate-en/ /writing/wasted-time-en/;
+/writing/slowly-accelerate-en /writing/wasted-time-en/;
