@@ -52,8 +52,13 @@ const dropDsPages = {
 // the public URL is deployment data: SITE_URL, else the old Ghost domain this site replaces
 const site = process.env.SITE_URL || 'https://blog.pierrickbignet.com'
 
+// The dev toolbar (the dark pill) shows up in every capture: `ASTRO_DEV_TOOLBAR=0 pnpm dev`
+// turns it off for that server only. Without the variable it stays, Pierrick uses it.
+const devToolbar = process.env.ASTRO_DEV_TOOLBAR !== '0'
+
 export default defineConfig({
   site,
+  devToolbar: { enabled: devToolbar },
   ...(cdExport && {
     outDir: './dist-cd',
     // format 'file' : /writing → writing.html (pas writing/index.html) — le composer

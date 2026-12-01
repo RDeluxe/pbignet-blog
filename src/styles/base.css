@@ -104,3 +104,6 @@ html:not([data-lang='fr']) [data-pair-lang='fr'],
 html[data-lang='fr'] [data-pair-lang='en'] { display: none; }
 html:not([data-lang='fr']) [data-lang-mark='en'],
 html[data-lang='fr'] [data-lang-mark='fr'] { display: none; }
+
+/* dev: `?capture` (BaseLayout) hides the settings panels laid over a page, for clean captures */
+html[data-capture] [data-dev-panel] { display: none !important; }

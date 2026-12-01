@@ -33,6 +33,7 @@ Toutes se lancent depuis la racine du repo, après `pnpm install` (Node ≥ 22.1
 | Commande | Ce qu'elle fait |
 | :-- | :-- |
 | `pnpm dev` | Le serveur de dev, sur `localhost:4321`. Ce port est celui de Pierrick, qui teste dessus : ne jamais le couper. Un agent lance son propre serveur sur un autre port. |
+| `ASTRO_DEV_TOOLBAR=0 pnpm dev` | Le serveur de dev sans la barre de dev d'Astro (la pilule sombre), pour ce serveur seul. Pour les captures : ajoute `?capture` à l'URL, qui cache les panneaux de réglages (Tweaks, VideoTweaks…, tout élément `data-dev-panel`). Dev seulement, rien ne change pour le lecteur. |
 | `pnpm cover <slug>` | L'outil des covers sur un article : lance un serveur de dev en tâche de fond (port libre, jamais 4321 ; adresse tailnet, à défaut `0.0.0.0`) et affiche l'adresse `/writing/<slug>/cover/`, le PID et la commande pour le couper. Sans argument : l'aide et les articles. |
 | `pnpm build` | Le build de prod, dans `dist/`, sans les pages `/ds/` (previews du design system). |
 | `pnpm build:cd` | Le même build avec les pages `/ds/` (`CD_EXPORT=1`), pour l'atelier d'idéation. |

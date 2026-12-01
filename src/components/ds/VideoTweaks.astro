@@ -54,7 +54,7 @@ const knobs = [
 const hex = (c: unknown) => Array.isArray(c) ? `#${c.map(v => Number(v).toString(16).padStart(2, '0')).join('')}` : '#000000'
 ---
 
-<aside class="vt vt-folded" aria-label="Réglages de la cover vidéo" data-start={JSON.stringify(start)}>
+<aside data-dev-panel class="vt vt-folded" aria-label="Réglages de la cover vidéo" data-start={JSON.stringify(start)}>
   <header class="vt-head">
     <span class="vt-ttl">Réglages</span>
     <button class="vt-fold" type="button" aria-expanded="false">Déplier</button>
