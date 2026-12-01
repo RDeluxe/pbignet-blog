@@ -93,7 +93,7 @@ const posts = import.meta.env.DEV
   : []
 ---
 
-<aside class="tw-panel tw-hidden" id="tw-panel" aria-label="Tweak panel" data-covers={JSON.stringify([...covers.values()])} data-cover={cover && JSON.stringify(cover)}>
+<aside data-dev-panel class="tw-panel tw-hidden" id="tw-panel" aria-label="Tweak panel" data-covers={JSON.stringify([...covers.values()])} data-cover={cover && JSON.stringify(cover)}>
   <header class="tw-head">
     <span class="ttl">Tweaks</span>
     <button class="tw-x" id="tw-close" type="button" aria-label="Hide panel" title="Hide (T)">×</button>
@@ -173,7 +173,7 @@ const posts = import.meta.env.DEV
   <iframe id="tw-phone-view" title="Aperçu mobile de la cover"></iframe>
 </div>
 
-<button class="tw-restore tw-show" id="tw-restore" type="button" aria-label="Show tweaks panel" title="Tweaks (T)">T</button>
+<button data-dev-panel class="tw-restore tw-show" id="tw-restore" type="button" aria-label="Show tweaks panel" title="Tweaks (T)">T</button>
 
 <script>
   import type { FileWidths, Width, WidthOverride } from '../../lib/cover-widths'

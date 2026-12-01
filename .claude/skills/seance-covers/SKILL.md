@@ -61,3 +61,7 @@ Puis `pnpm build`, et vérifie que la page de l'article rend la cover (le serveu
 ## 4. La fin
 
 Commit, push de la branche, PR vers `main` : le merge reste au go de Pierrick (voir la fiche d'Exhale). Coupe le serveur de l'étape 2 (la commande `kill -- -<PID>` que `pnpm cover` a affichée) quand Pierrick a fini sa séance.
+
+## Capturer une page sans pilule ni panneau
+
+Pour une capture (vérification visuelle), lance ton serveur avec `ASTRO_DEV_TOOLBAR=0` (`ASTRO_DEV_TOOLBAR=0 pnpm dev --port <libre>`, jamais 4321) : plus de barre de dev d'Astro. Ajoute `?capture` à l'URL : les panneaux de réglages (Tweaks, VideoTweaks, tout élément `data-dev-panel`) sont cachés. Sans le paramètre, rien ne change. Un nouveau panneau posé sur une page prend l'attribut `data-dev-panel`.
