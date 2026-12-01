@@ -92,6 +92,8 @@ const note = 'Article en cours d’écriture, bientôt ici'
 </style>
 
 <script>
+  import { onArticle } from '../../lib/article-swap'
+
   function openTip(soon: HTMLElement) {
     soon.setAttribute('data-open', '')
     keepInView(soon)
@@ -119,17 +121,19 @@ const note = 'Article en cours d’écriture, bientôt ici'
     soon.style.setProperty('--soon-shift', `${shift}px`)
   }
 
-  for (const soon of document.querySelectorAll<HTMLElement>('.soon')) {
-    const word = soon.querySelector('.word')
-    // un nouveau survol ou un nouveau focus rouvre l'étiquette fermée par Échap
-    for (const enter of ['mouseenter', 'focus']) {
-      word?.addEventListener(enter, () => {
-        soon.removeAttribute('data-dismissed')
-        keepInView(soon)
-      })
+  onArticle((root) => {
+    for (const soon of root.querySelectorAll<HTMLElement>('.soon')) {
+      const word = soon.querySelector('.word')
+      // un nouveau survol ou un nouveau focus rouvre l'étiquette fermée par Échap
+      for (const enter of ['mouseenter', 'focus']) {
+        word?.addEventListener(enter, () => {
+          soon.removeAttribute('data-dismissed')
+          keepInView(soon)
+        })
+      }
+      word?.addEventListener('click', () => (soon.hasAttribute('data-open') ? closeTip(soon) : openTip(soon)))
     }
-    word?.addEventListener('click', () => (soon.hasAttribute('data-open') ? closeTip(soon) : openTip(soon)))
-  }
+  })
   document.addEventListener('click', (e) => {
     for (const soon of document.querySelectorAll<HTMLElement>('.soon[data-open]')) {
       if (!soon.contains(e.target as Node))

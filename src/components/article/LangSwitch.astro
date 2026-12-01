@@ -35,6 +35,8 @@ const { versions, current } = Astro.props
 </nav>
 
 <script>
+  import { tellArticleIn } from '../../lib/article-swap'
+
   interface Anchor { h: number, frac: number, dy: number }
 
   const blocksOf = (article: Element): HTMLElement[] => [...article.querySelectorAll<HTMLElement>('.prose > *')]
@@ -258,6 +260,12 @@ const { versions, current } = Astro.props
       word.setAttribute('style', own)
   }
 
+  /** what a page loads: its modules and its styles */
+  function loads(d: Document): Set<string> {
+    return new Set([...d.querySelectorAll('script[type=module], link[rel=stylesheet], style')]
+      .map(e => e.getAttribute('src') ?? e.getAttribute('href') ?? e.getAttribute('data-vite-dev-id') ?? e.textContent ?? ''))
+  }
+
   let busy = false
   let shown = location.pathname
   async function swap(url: string, push: boolean): Promise<void> {
@@ -275,8 +283,11 @@ const { versions, current } = Astro.props
       const next = to?.querySelector<HTMLElement>('.post-hero')
       const kept = hero && next && sameCover(hero, next) ? hero : null
       // a canvas runs scripts of its own (a cover, a diagram): a plain navigation is safer,
-      // save for a cover both versions share, which stays as it is
-      if (!to || scripted(to, kept && next) || scripted(from, kept)) {
+      // save for a cover both versions share, which stays as it is. So too when the other
+      // version needs a module or a style this page lacks (a chart on one side only): it
+      // would come in dead or unstyled
+      const here = loads(document)
+      if (!to || scripted(to, kept && next) || scripted(from, kept) || [...loads(doc)].some(k => !here.has(k))) {
         location.href = url
         return
       }
@@ -308,6 +319,8 @@ const { versions, current } = Astro.props
           kept.replaceWith(next)
         slot.replaceWith(kept)
       }
+      // the fetched article's scripts never run: its charts and tips are armed from here
+      tellArticleIn(to)
       document.title = doc.title
       document.querySelector('link[rel=canonical]')?.setAttribute('href', doc.querySelector('link[rel=canonical]')?.getAttribute('href') ?? url)
       const barTitle = document.querySelector<HTMLElement>('.tb-title')
