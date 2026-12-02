@@ -69,8 +69,11 @@ const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url).href
     {import.meta.env.DEV && <script is:inline>
       if (new URLSearchParams(location.search).has('capture')) document.documentElement.dataset.capture = ''
     </script>}
+    {/* the favicon, the Anton « e » (A, Pierrick 2026-12-01); `sizes` on the ico so a browser
+        that reads SVG takes the SVG */}
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="alternate" type="application/rss+xml" title="exhale" href="/rss.xml" />
     <title>{title}</title>
     {umami && <script is:inline defer src="https://stats.pierrickbignet.com/lib.js" data-website-id="cfc6adbb-279b-42d1-a75e-8d6aca910631" data-domains="blog.pierrickbignet.com"></script>}
