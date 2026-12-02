@@ -139,10 +139,21 @@ export const Topo = {
 
   mount(canvas: HTMLCanvasElement, opts: TopoOptions = {}) {
     let raf = 0
-    const render = () => Topo.draw(canvas, opts)
+    let drawnW = 0
+    let drawnH = 0
+    const render = () => {
+      drawnW = canvas.clientWidth
+      drawnH = canvas.clientHeight
+      Topo.draw(canvas, opts)
+    }
+    // the layer is 100lvh tall: a phone's toolbar coming and going leaves it the same size,
+    // and then there is nothing to redraw
     const onResize = () => {
       cancelAnimationFrame(raf)
-      raf = requestAnimationFrame(render)
+      raf = requestAnimationFrame(() => {
+        if (canvas.clientWidth !== drawnW || canvas.clientHeight !== drawnH)
+          render()
+      })
     }
     render()
     window.addEventListener('resize', onResize)

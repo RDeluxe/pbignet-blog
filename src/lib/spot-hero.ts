@@ -746,9 +746,24 @@ export function mount(container: HTMLElement, opts: Partial<SpotHeroOptions> = {
     }
   }
 
+  // a resize that leaves the cover the same size (a phone's toolbar coming back on a scroll
+  // up: the cover is in svh) costs nothing; off screen, the rebuild waits for its return
+  let builtW = 0
+  let builtH = 0
+  let resizeDirty = false
+  const rebuild = (): void => {
+    builtW = container.clientWidth
+    builtH = container.clientHeight
+    resizeDirty = false
+    build()
+    draw()
+  }
+
   // la boucle ne tourne que quand le hero est à l'écran
   const io = new IntersectionObserver((entries) => {
     visible = entries.some(e => e.isIntersecting)
+    if (visible && resizeDirty)
+      rebuild()
     if (visible) {
       playVideo()
       start()
@@ -763,21 +778,22 @@ export function mount(container: HTMLElement, opts: Partial<SpotHeroOptions> = {
   video?.addEventListener('error', onVideoError)
 
   const onLoad = (): void => {
-    build()
-    draw()
+    rebuild()
     if (visible)
       start()
   }
   const onResize = (): void => {
-    build()
-    draw()
+    if (container.clientWidth === builtW && container.clientHeight === builtH)
+      return
+    if (visible)
+      rebuild()
+    else
+      resizeDirty = true
   }
   img.addEventListener('load', onLoad)
   window.addEventListener('resize', onResize)
-  if (img.complete && img.naturalWidth) {
-    build()
-    draw()
-  }
+  if (img.complete && img.naturalWidth)
+    rebuild()
 
   return {
     update(next) {
