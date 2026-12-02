@@ -114,7 +114,7 @@ Dès qu'un système fonctionne bien, on **augmente naturellement la quantité et
 
 Si au départ mes chefs de projet géraient une ou deux tâches en parallèle, j'ai commencé à leur en demander beaucoup plus : rétro journalière (avec points d'amélioration), plus de sous-tâches en parallèle, des brainstormings divers... bref, ils se sont vite trouvés très demandés.
 
-D'autant que la plupart de mes projets personnels étaient passés dans la [zone de confiance](a-venir) : une fois dans cette zone, mes code reviews se limitent généralement à une lecture en diagonale, voire pas de relecture du tout pour les sujets plus simples. Ce [*bottleneck* humain](https://martinfowler.com/rachels-ramblings/code-review.html) en moins, le nombre de fonctionnalités à produire augmente d'un coup.
+D'autant que la plupart de mes projets personnels étaient passés dans la [zone de confiance](coming-soon) : une fois dans cette zone, mes code reviews se limitent généralement à une lecture en diagonale, voire pas de relecture du tout pour les sujets plus simples. Ce [*bottleneck* humain](https://martinfowler.com/rachels-ramblings/code-review.html) en moins, le nombre de fonctionnalités à produire augmente d'un coup.
 
 ### Les limites hardware
 
@@ -124,11 +124,11 @@ En réalité, **votre hardware ne peut tout simplement pas suivre la vitesse de 
 
 La seule solution, c'est d'accepter d'aller moins vite et de prioriser (ou de dépenser des sommes folles en cloud). Il a fallu mettre en place un système de file d'attente afin de m'assurer que les machines n'arriveraient pas à saturation (un OOM généralisé entraînant un reset des agents).
 
-{% retenir %}
+{% takeaways %}
 - Votre hardware va forcément vous limiter, il faut réapprendre à prioriser
 - Les optimisations de performance de vos outils ne sont plus des *nice to have*, elles sont essentielles
 - Les agents sont doués pour optimiser, jusqu'à un certain point
-{% /retenir %}
+{% /takeaways %}
 
 ### Les limites du contexte
 
@@ -144,10 +144,10 @@ Tout ça crée des trous de mémoire et une forte dissonance entre l'humain, qui
 
 Résultat : des demandes de ma part ne sont plus jamais relues, et des sujets commencés ne sont jamais terminés.
 
-{% retenir %}
+{% takeaways %}
 - Quand il s'agit de *context engineering*, ce qui marche dans Cursor ou votre IDE ne fonctionne plus à l'échelle d'un "meta-harness" ou d'une factory
 - Vous ne devriez jamais vous reposer sur la mémoire "courte", dans le chat courant, même pour vos chefs de projet
-{% /retenir %}
+{% /takeaways %}
 
 ### Les limites du file-based
 
@@ -161,10 +161,10 @@ Une API node est devenue le cœur de mon `cli` et j'ai transformé le journal ma
 En lisant [ses articles](https://steve-yegge.medium.com/) sur Gas Town et Beads l'année dernière, je le prenais certes un peu pour un fou, mais je dois avouer qu'il a souvent raison quand il dit être "un an en avance sur tout le monde".
 {% /callout %}
 
-{% retenir %}
+{% takeaways %}
 - Écrire et lire dans des fichiers est plus coûteux que des appels API
 - Créez-vous des règles claires : je continue à privilégier les fichiers pour tout ce qui peut être relu par un humain (agnosticité), mais tout ce que je ne relis jamais peut se transformer en donnée structurée dans une DB
-{% /retenir %}
+{% /takeaways %}
 
 ### Les limites de l'auto-amélioration
 
@@ -188,11 +188,11 @@ Dans mon cas, les agents m'avaient tellement cité dans les règles ("Pierrick a
 
 {% barchart label="Deux graphes en barres, en tokens, du 15/10 au 22/11 : harness.md passe de 8 040 à 13 864 puis 8 669, role-secondmate.md de 3 144 à 8 469 puis 4 972 après le refactoring du 21/11." panels=[{"title":"harness.md","subtitle":"la référence","unit":"en tokens","rows":[{"label":"15/10","value":8040},{"label":"1/11","value":10004},{"label":"15/11","value":13148},{"label":"20/11","value":13864},{"label":"22/11","value":8669,"highlight":true,"note":"refactoring du 21/11"}]},{"title":"role-secondmate.md","subtitle":"le métier de chef de projet","unit":"en tokens","rows":[{"label":"15/10","value":3144},{"label":"1/11","value":5912},{"label":"15/11","value":7842},{"label":"20/11","value":8469},{"label":"22/11","value":4972,"highlight":true,"note":"refactoring du 21/11"}]}] /%}
 
-{% retenir %}
+{% takeaways %}
 - Le prompt engineering scale mal
 - Les recettes et techniques de maintenance et de scale qui s'appliquent au code ne s'appliquent pas pareil aux systèmes agentiques
 - Sans benchmarking, vous avancez à l'aveugle. Et comme benchmarker un harness n'est accessible qu'aux géants, apprenez à avancer à l'aveugle intelligemment
-{% /retenir %}
+{% /takeaways %}
 
 ### Les limites de l'interface
 
@@ -212,10 +212,10 @@ Chaque chef de projet me montre ses blocages
 J'ai travaillé sur une UX (entièrement compatible clavier) afin de pouvoir répondre à des dizaines de questions sans ouvrir une autre application, plusieurs jours après avoir bossé sur un sujet : tout le contexte nécessaire est présent (y compris des vidéos, captures d'écran)
 {% /figure %}
 
-{% retenir %}
+{% takeaways %}
 - Le chat n'est pas une interface suffisante pour gérer une *factory*
 - La UX pour relire, comprendre, commenter, valider et monitorer sera un des enjeux clés de 2027
-{% /retenir %}
+{% /takeaways %}
 
 ## C'est le moment de perdre du temps
 

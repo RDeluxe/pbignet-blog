@@ -118,7 +118,7 @@ As soon as a system works well, we **naturally increase the quantity and complex
 
 At first my project managers handled one or two tasks in parallel, but I started asking them for a lot more: a daily retro (with points to improve), more subtasks in parallel, all sorts of brainstorming sessions... in short, they quickly found themselves in very high demand.
 
-Especially since most of my personal projects had moved into the [trust zone](a-venir): once in that zone, my code reviews usually come down to skimming, or even no review at all for the simpler topics. With that [human *bottleneck*](https://martinfowler.com/rachels-ramblings/code-review.html) gone, the number of features to produce jumps all at once.
+Especially since most of my personal projects had moved into the [trust zone](coming-soon): once in that zone, my code reviews usually come down to skimming, or even no review at all for the simpler topics. With that [human *bottleneck*](https://martinfowler.com/rachels-ramblings/code-review.html) gone, the number of features to produce jumps all at once.
 
 ### The limits of hardware
 
@@ -128,11 +128,11 @@ In reality, **your hardware simply cannot keep up with the speed of your agents*
 
 The only solution is to accept going slower and to prioritise (or to spend insane amounts on cloud). I had to set up a queue system to make sure the machines wouldn't hit saturation (a machine-wide OOM leading to a reset of the agents).
 
-{% retenir lang="en" %}
+{% takeaways lang="en" %}
 - Your hardware will inevitably limit you: you have to learn to prioritise again
 - Performance optimisations in your tools are no longer *nice to have*, they're essential
 - Agents are good at optimising, up to a point
-{% /retenir %}
+{% /takeaways %}
 
 ### The limits of context
 
@@ -148,10 +148,10 @@ All of this creates memory gaps and a strong dissonance between the human, who r
 
 The result: requests from me never get read again, and topics that were started never get finished.
 
-{% retenir lang="en" %}
+{% takeaways lang="en" %}
 - When it comes to *context engineering*, what works in Cursor or your IDE stops working at the scale of a "meta-harness" or a factory
 - You should never rely on "short" memory, in the current chat, even for your project managers
-{% /retenir %}
+{% /takeaways %}
 
 ### The limits of file-based
 
@@ -165,10 +165,10 @@ A node API became the heart of my `cli` and I turned the markdown journal into a
 Reading [his articles](https://steve-yegge.medium.com/) on Gas Town and Beads last year, I admittedly took him for a bit of a madman, but I have to say he's often right when he claims to be "a year ahead of everyone else"
 {% /callout %}
 
-{% retenir lang="en" %}
+{% takeaways lang="en" %}
 - Writing to and reading from files costs more than API calls
 - Set yourself clear rules: I keep favouring files for anything a human may reread (agnosticism), but anything I never reread can become structured data in a DB
-{% /retenir %}
+{% /takeaways %}
 
 ### The limits of self-improvement
 
@@ -192,11 +192,11 @@ In my case, the agents had quoted me so much in the rules ("Pierrick said that .
 
 {% barchart label="Two bar charts, in tokens, from 15/10 to 22/11: harness.md goes from 8,040 to 13,864 then 8,669, role-secondmate.md from 3,144 to 8,469 then 4,972 after the refactoring of 21/11." panels=[{"title":"harness.md","subtitle":"the reference","unit":"in tokens","rows":[{"label":"15/10","value":8040},{"label":"1/11","value":10004},{"label":"15/11","value":13148},{"label":"20/11","value":13864},{"label":"22/11","value":8669,"highlight":true,"note":"refactoring of 21/11"}]},{"title":"role-secondmate.md","subtitle":"the project manager's job","unit":"in tokens","rows":[{"label":"15/10","value":3144},{"label":"1/11","value":5912},{"label":"15/11","value":7842},{"label":"20/11","value":8469},{"label":"22/11","value":4972,"highlight":true,"note":"refactoring of 21/11"}]}] /%}
 
-{% retenir lang="en" %}
+{% takeaways lang="en" %}
 - Prompt engineering scales badly
 - The maintenance and scaling recipes and techniques that apply to code don't apply the same way to agentic systems
 - Without benchmarking, you're moving blind. And since benchmarking a harness is only within reach of the giants, learn to move blind intelligently
-{% /retenir %}
+{% /takeaways %}
 
 ### The limits of the interface
 
@@ -216,10 +216,10 @@ Each project manager shows me its blockers
 I worked on a UX (fully keyboard-compatible) so I can answer dozens of questions without opening another app, several days after working on a topic: all the necessary context is there (including videos and screenshots)
 {% /figure %}
 
-{% retenir lang="en" %}
+{% takeaways lang="en" %}
 - Chat is not a sufficient interface to run a *factory*
 - The UX to reread, understand, comment, approve and monitor will be one of the key challenges of 2027
-{% /retenir %}
+{% /takeaways %}
 
 ## Now is the time to waste time
 

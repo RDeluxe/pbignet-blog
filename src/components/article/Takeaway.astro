@@ -1,33 +1,34 @@
 ---
 /**
- * Takeaway — what a post leaves its reader, as a list: « À retenir » under a section, folded,
- * and the TL;DR at the head of a post, open. Tried on `/ds/takeaways` and settled by Pierrick
- * on 2026-12-01 (`Design Notes.md`, « Takeaways »).
+ * Takeaway — « À retenir » under a section of a post: its points (a Markdown list), folded.
+ * Tried on `/ds/takeaways` and settled by Pierrick on 2026-12-01 (`Design Notes.md`,
+ * « Takeaways »).
  *
- * - `retenir`: a foldout. Closed, it says what it holds, so that it asks to be opened: its
- *   label in an accent tab on the top rule, a cross, a leader of dots to the count, the first
- *   point in italics fading out under them. The hover fills it with boiling dither (the
- *   buttons' doctrine) and the dots march; once, as it comes into view, the cross turns and
- *   the first point comes in, in the trame. Open, its points come in the trame, top first,
- *   the trame of « la vague » (`lib/trame.ts`).
- * - `tldr`: the post's thesis, open, between two rules, read at the body's size.
+ * Closed, it says what it holds, so that it asks to be opened: its label in an accent tab on
+ * the top rule, a cross, a leader of dots to the count, the first point in italics fading out
+ * under them. The hover fills it with boiling dither (the buttons' doctrine) and the dots
+ * march; once, as it comes into view, the cross turns and the first point comes in, in the
+ * trame. Open, its points come in the trame, top first, the trame of « la vague »
+ * (`lib/trame.ts`).
  *
  * The label is not a mono capital eyebrow: five « À retenir » on one page would break the
  * three the rule allows. It is set as the callout's title (sans bold).
  *
  * A `<details>`: without JS it opens and closes as is. Reduced motion: nothing moves.
+ *
+ * No TL;DR here: Pierrick keeps his in the post's own prose (2026-12-01, « on dirait une
+ * section de plus dans l'article »).
  */
 interface Props {
-  kind?: 'retenir' | 'tldr'
   /** the post's language: the label and the count follow it (French by default) */
   lang?: 'fr' | 'en'
   /** the label, when the default does not fit */
   label?: string
 }
 
-const { kind = 'retenir', lang = 'fr' } = Astro.props
-const LABELS = { retenir: { fr: 'À retenir', en: 'Takeaways' }, tldr: { fr: 'TL;DR', en: 'TL;DR' } }
-const label = Astro.props.label ?? LABELS[kind][lang]
+const { lang = 'fr' } = Astro.props
+const LABELS = { fr: 'À retenir', en: 'Takeaways' }
+const label = Astro.props.label ?? LABELS[lang]
 
 const html = await Astro.slots.render('default')
 const n = (html.match(/<li[\s>]/g) ?? []).length
@@ -43,27 +44,18 @@ const tease = (html.match(/<li[^>]*>([\s\S]*?)<\/li>/)?.[1] ?? '')
   .trim()
 ---
 
-{kind === 'retenir'
-  ? (
-      <details class="tk" data-kind="retenir">
-        <summary class="tk-sum">
-          <span class="tk-label">{label}</span>
-          <span class="tk-x" aria-hidden="true" />
-          <span class="tk-lead" aria-hidden="true" />
-          <span class="tk-count">{count}</span>
-          <span class="tk-tease" aria-hidden="true">{tease}</span>
-        </summary>
-        <div class="tk-body">
-          <div class="tk-in" set:html={html} />
-        </div>
-      </details>
-    )
-  : (
-      <aside class="tk" data-kind="tldr" aria-label={label}>
-        <p class="tk-label">{label}</p>
-        <div class="tk-in" set:html={html} />
-      </aside>
-    )}
+<details class="tk">
+  <summary class="tk-sum">
+    <span class="tk-label">{label}</span>
+    <span class="tk-x" aria-hidden="true" />
+    <span class="tk-lead" aria-hidden="true" />
+    <span class="tk-count">{count}</span>
+    <span class="tk-tease" aria-hidden="true">{tease}</span>
+  </summary>
+  <div class="tk-body">
+    <div class="tk-in" set:html={html} />
+  </div>
+</details>
 
 <style>
   .tk {
@@ -75,15 +67,7 @@ const tease = (html.match(/<li[^>]*>([\s\S]*?)<\/li>/)?.[1] ?? '')
     border-bottom: 1px solid var(--line);
   }
 
-  .tk-label {
-    margin: 0;
-    font-family: var(--sans);
-    font-weight: var(--w-bold);
-    font-size: 15px; /* TODO token: --fs-callout-title, as Callout's title */
-    color: var(--ink);
-  }
-
-  /* ── retenir: the closed row ───────────────────────────────────────────── */
+  /* ── the closed row ──────────────────────────────────────────────────── */
 
   .tk-sum {
     display: grid;
@@ -124,8 +108,12 @@ const tease = (html.match(/<li[^>]*>([\s\S]*?)<\/li>/)?.[1] ?? '')
   }
 
   /* the label in a tab on the accent, over the top rule */
-  .tk[data-kind='retenir'] .tk-label {
+  .tk-label {
     position: absolute;
+    margin: 0;
+    font-family: var(--sans);
+    font-weight: var(--w-bold);
+    font-size: 15px; /* TODO token: --fs-callout-title, as Callout's title */
     top: -1px;
     left: 0;
     transform: translateY(-100%);
@@ -216,26 +204,9 @@ const tease = (html.match(/<li[^>]*>([\s\S]*?)<\/li>/)?.[1] ?? '')
   .tk-in :global(p) { margin: 0 0 var(--space-xs); }
   .tk-in :global(> :last-child) { margin-bottom: 0; }
 
-  /* ── tldr: the post's thesis, open, read at the body's size in full ink ── */
-
-  .tk[data-kind='tldr'] {
-    padding: var(--space-ml) 0;
-  }
-  .tk[data-kind='tldr'] .tk-label { margin-bottom: var(--space-xs); }
-  .tk[data-kind='tldr'] .tk-in {
-    padding: 0;
-    font-size: var(--fs-body);
-    line-height: var(--lh-body);
-    color: var(--ink);
-  }
-  .tk[data-kind='tldr'] .tk-in :global(li)::before { top: 0.7em; }
-
   /* in a post, the callout's rhythm; the tab takes its height on the space above */
   :global(.prose) .tk {
-    margin: 2.2em 0;
-  }
-  :global(.prose) .tk[data-kind='retenir'] {
-    margin-top: calc(2.2em + var(--tk-tab));
+    margin: calc(2.2em + var(--tk-tab)) 0 2.2em;
   }
 
   @media (prefers-reduced-motion: reduce) {

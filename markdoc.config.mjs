@@ -42,7 +42,7 @@ export default defineMarkdocConfig({
      */
     document: { ...nodes.document, render: null },
 
-    /** `[mot](a-venir)` marks a link to a post not written yet; any other link stays an `<a>` */
+    /** `[mot](coming-soon)` marks a link to a post not written yet; any other link stays an `<a>` */
     link: { ...nodes.link, render: component('./src/components/article/ArticleLink.astro') },
 
     /** every Markdown quote is a reading quote: the same component as `{% quote %}` */
@@ -145,19 +145,9 @@ export default defineMarkdocConfig({
      * « À retenir » under a section: a foldout of its points (a Markdown list). The label
      * and the count follow the post's language.
      */
-    retenir: {
+    takeaways: {
       render: component('./src/components/article/Takeaway.astro'),
       attributes: {
-        lang: { type: String, matches: ['fr', 'en'] },
-        label: { type: String },
-      },
-    },
-
-    /** the TL;DR at the head of a post: the same component, open, between two rules */
-    tldr: {
-      render: component('./src/components/article/Takeaway.astro'),
-      attributes: {
-        kind: { type: String, default: 'tldr', matches: ['tldr'] },
         lang: { type: String, matches: ['fr', 'en'] },
         label: { type: String },
       },

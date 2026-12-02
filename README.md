@@ -110,9 +110,9 @@ vers l'article migré s'il est dans le même dossier du vault.
 ## Écrire un article
 
 **Un lien vers un article pas encore écrit.** Dans la note, un lien markdown ordinaire vers la
-cible réservée `a-venir` : `[zone de confiance](a-venir)`. Au rendu, le mot est souligné en
+cible réservée `coming-soon` : `[zone de confiance](coming-soon)`. Au rendu, le mot est souligné en
 pointillés et, au survol, au focus ou au tap, une étiquette dit « Article en cours d'écriture,
-bientôt ici ». Quand l'article existe, on remplace `a-venir` par son lien. Preview : `/ds/coming-soon`.
+bientôt ici ». Quand l'article existe, on remplace `coming-soon` par son lien. Preview : `/ds/coming-soon`.
 
 ## Les documents de design
 

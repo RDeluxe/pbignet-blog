@@ -8,6 +8,7 @@ Le blog de Pierrick, **exhale** (logotype en minuscules, Anton ; domaine visé `
 - **Le reste se pense** : tu comprends ce qu'il veut, tu proposes, tu juges ton rendu avant de le montrer. Pierrick tranche ce qui se voit : rien de visible n'entre dans `src/` sans son œil, par une review crit. Passent sans lui : le rangement à rendu constant, mesuré, et les corrections de bug.
 - **Le serveur de dev de Pierrick tourne sur le port 4321 et ne se coupe jamais.** Le tien prend un port libre, et tu le coupes en partant.
 - **Ta mémoire, c'est le repo** (ici, `design/`, un commit qui nomme la décision) ou le vault, jamais `~/.claude`.
+- **Le code est en anglais** : noms, props, variantes, tags Markdoc (`{% takeaways %}`, pas `{% retenir %}`). Le français reste au texte que lit le lecteur (Pierrick, 01/12/2026).
 
 ## La DA
 
@@ -17,7 +18,7 @@ Le blog de Pierrick, **exhale** (logotype en minuscules, Anton ; domaine visé `
 - **La doctrine** : `design/doctrine/0_NORTHSTAR.html`, à lire avant toute décision de design. Ses valeurs (`--ink: #18170f`, `--maxw: 1080px`…) sont celles de son spécimen : la doctrine oui, ses hex jamais. Les décisions datées : `design/doctrine/Design Notes.md`, puis des commits qui les nomment.
 - **Le code d'un composant** : `design/PIPELINE.md`, avant d'en écrire un (tokens, primitives, composants, règles dures).
 - **Les schémas** : `design/claude-design/Pierrick Blog/` reste la référence des schémas et de leur animation (`assets/diagram.js`, « Pâte graphique* ») ; à lire avant tout schéma (Pierrick, 23/11/2026).
-- **Les outils de design** sont des pages `/ds/` (`src/pages/ds/`, en dev seulement, absentes du build de prod) : l'éditeur des covers `/ds/hero-pop-color`, les boîtes `/ds/boxes` et `/ds/tiles`, le lien `a-venir` `/ds/coming-soon`. Avant de toucher l'un de ces sujets, ouvre sa page. Pour une cover, Pierrick règle dans l'outil et l'agent recopie la recette : jamais un agent qui dessine la cover à sa place (Pierrick, 22/11/2026). La méthode d'une séance de covers est la skill `seance-covers` (`.claude/skills/`) ; un article publié qui a pu diverger de sa note du vault, la skill `synchronise-article`.
+- **Les outils de design** sont des pages `/ds/` (`src/pages/ds/`, en dev seulement, absentes du build de prod) : l'éditeur des covers `/ds/hero-pop-color`, les boîtes `/ds/boxes` et `/ds/tiles`, le lien `coming-soon` `/ds/coming-soon`. Avant de toucher l'un de ces sujets, ouvre sa page. Pour une cover, Pierrick règle dans l'outil et l'agent recopie la recette : jamais un agent qui dessine la cover à sa place (Pierrick, 22/11/2026). La méthode d'une séance de covers est la skill `seance-covers` (`.claude/skills/`) ; un article publié qui a pu diverger de sa note du vault, la skill `synchronise-article`.
 - **Vérifier un rendu** : `harness captures`, puis un sous-agent qui regarde (skill `/harness:verification-visuelle`) ; jamais une capture lue dans ton propre fil. Tes captures jetables vont dans `.screenshots/` (gitignored).
 
 ### Ce qui est décidé

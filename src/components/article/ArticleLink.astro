@@ -4,7 +4,7 @@
 /**
  * ArticleLink — le nœud `link` de Markdoc, pour tout article.
  *
- * Un lien ordinaire reste un `<a>`. La cible réservée `a-venir` (`[zone de confiance](a-venir)`)
+ * Un lien ordinaire reste un `<a>`. La cible réservée `coming-soon` (`[zone de confiance](coming-soon)`)
  * marque un mot qui renvoie à un article pas encore écrit : elle rend `ComingSoon`.
  */
 import ComingSoon from './ComingSoon.astro'
@@ -15,6 +15,6 @@ interface Props {
 }
 
 const { href, title } = Astro.props
-const comingSoon = href === 'a-venir'
+const comingSoon = href === 'coming-soon'
 ---
 {comingSoon ? <ComingSoon><slot /></ComingSoon> : <a href={href} title={title}><slot /></a>}
