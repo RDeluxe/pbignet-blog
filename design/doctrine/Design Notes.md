@@ -107,8 +107,14 @@ Writing index · Article (long-form) · Photos (grid + swatches) · Now · Setup
 - **.post .arrow : shim d'archive**, garde le display:none côté gold (les research/ portent encore le markup flèche) mais ce n'est PAS le composant — ne pas porter.
 
 ## Takeaways — 1er décembre 2026 (« Le temps perdu », l'étalon)
-- **`Takeaway`** (`src/components/article/Takeaway.astro`), deux usages en Markdoc : `{% retenir %}` sous une section, `{% tldr %}` en tête d'article ; une liste Markdown dedans, `lang="en"` pour un article anglais.
+- **`Takeaway`** (`src/components/article/Takeaway.astro`), en Markdoc `{% takeaways %}` sous une section, une liste Markdown dedans, `lang="en"` pour un article anglais.
 - **À retenir = foldout**, réglé par Pierrick sur `/ds/takeaways` : libellé dans un onglet sépia posé sur le filet ink (pas d'eyebrow mono : cinq par page casseraient la règle des trois), croix + / ×, leader de points vers le compte mono (« 3 points »), premier point en italique qui s'efface sous la ligne. Survol : **dither animé sur tout le bloc fermé** (trois trames tenues tour à tour, `steps(1)` : il bout, il ne clignote pas) et les points du leader marchent. Une fois, à l'entrée dans l'écran, la croix tourne et le premier point arrive en trame (« signe de vie »). Ouvert : le compte se cache, les points arrivent en trame, haut d'abord.
 - **Écartés** : l'aperçu des points en trame sous le bloc fermé, le compte gardé ouvert, les libellés « Les 3 points à retenir » / « Déplier ».
-- **TL;DR** : ouvert, entre deux filets, à la taille du corps et en ink plein.
+- **TL;DR, deux essais refusés** : la liste numérotée avec une grosse thèse (« nique tes listes à points »), puis un simple cadre de filets (« on dirait une section de plus dans l'article »). Le texte reste le sien, tel qu'il l'écrit. Pierrick veut en tester d'autres : `/ds/tldr`. 1er tour (en marge, chapô, onglet) : il garde l'étiquette en marge, mais nue « on dirait que ça fait partie du corps du texte ». 2e tour : l'étiquette en marge et un contenant qui n'est pas un cadre (fond `paper-2`, deux croix de repérage, grille de points).
 - **La trame** (Bayer 4×4, cellule 2px, boil 10/s) vit dans `src/lib/trame.ts`, partagée avec la vague du LangSwitch.
+
+## Favicon — 1er décembre 2026
+- **Le « e » d'exhale en Anton, encre `#1b1a16` sur papier `#f6f5f1`**, choisi par Pierrick parmi quatre (avec « e. » au point olive, papier sur encre, papier sur olive). Il remplace la fusée d'Astro. Le NORTHSTAR dit toujours « pas encore de logotype » : c'est une icône, pas une marque.
+- La lettre est **vectorisée** depuis la fonte (`@fontsource/anton`, fontTools) : une favicon ne charge pas de webfont. Carré 64, lettre haute de 50.
+- **Décalée d'un demi-pixel à 16px** (2 unités sur 64, vers la gauche) : centrée, l'œil du « e » tombait entre deux colonnes et se bouchait en gris. `favicon.svg` et la taille 16 de `favicon.ico` portent ce décalage ; les tailles 32 et 48 de l'ico et `apple-touch-icon.png` (180) sont centrées.
+

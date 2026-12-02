@@ -1,0 +1,71 @@
+---
+/**
+ * DS (dev only): the TL;DR study (`TldrStudy`), round 2: the label in the margin, four containers, each in the real head
+ * of « Developers are dead », Pierrick's words as written, French and English.
+ */
+import TldrStudy from '../../components/ds/TldrStudy.astro'
+import Prose from '../../components/primitives/Prose.astro'
+import Section from '../../components/primitives/Section.astro'
+import MonoLabel from '../../components/print/MonoLabel.astro'
+import BaseLayout from '../../layouts/BaseLayout.astro'
+
+const VARIANTS = [
+  { key: 'margin', name: 'A · En marge, nu', note: 'Le premier essai, pour comparer : l\'étiquette en marge, rien autour du texte.' },
+  { key: 'recessed', name: 'A2 · En retrait', note: 'Le fond paper-2 des panneaux en retrait, sans bordure.' },
+  { key: 'crosses', name: 'A3 · Les croix', note: 'Les deux croix de repérage du callout, en haut à gauche et en bas à droite, sans bordure.' },
+  { key: 'dots', name: 'A4 · Les points', note: 'La grille de points du callout, au pas de l\'interligne, sans bordure.' },
+] as const
+---
+
+<BaseLayout title="TL;DR — exhale DS" ink="sepia" noindex>
+  <Section as="header" rhythm="none">
+    <MonoLabel>DS · Article · TL;DR</MonoLabel>
+    <p>
+      <button type="button" data-lang-to="fr" aria-pressed="true">Français</button>
+      <button type="button" data-lang-to="en" aria-pressed="false">English</button>
+    </p>
+  </Section>
+
+  {VARIANTS.map(v => (
+    <Section>
+      <p><strong>{v.name}</strong> · {v.note}</p>
+
+      <div data-study-lang="fr">
+        <Prose>
+          <p>Aujourd'hui je voudrais parler de l'avenir du métier de développeur et des étapes que je juge nécessaires pour s'adapter à ce nouveau paradigme, en mettant temporairement de côté les sujets écologiques, économiques et éthiques liés à l'IA.</p>
+          <TldrStudy variant={v.key}>
+            <p><strong>Vous n'êtes plus développeur·euse, vous êtes lead</strong>.</p>
+            <ul>
+              <li>Il est temps de vous former au role de lead, même si c'est inconfortable&#8239;;</li>
+              <li>Une analogie très efficace&#8239;: considérez que vos agents AI sont des juniors fraichement arrivés&#8239;;</li>
+              <li>Avant de prompter, posez vous les bonnes questions&#8239;: Est-ce que vos specs sont claires&#8239;? La tâche n'est pas trop grosse&#8239;? Vous avez fourni la documentation nécessaire pour que le nouveau venu puisse comprendre comment le projet fonctionne et quelles règles respecter&#8239;? Si ce n'est pas le cas, retravaillez votre prompt et le contexte.</li>
+            </ul>
+          </TldrStudy>
+          <h2>Un aperçu du futur</h2>
+          <p>Les récentes avancées dans les capacités des modèles (au moment où j'écris, Opus 4.5 est sorti) et, plus important encore, la consolidation de nouvelles techniques et outils utilisant ces modèles ont permis au "codage assisté par IA" de faire d'énormes bonds en avant ces derniers mois.</p>
+        </Prose>
+      </div>
+
+      <div data-study-lang="en" hidden>
+        <Prose>
+          <p>Putting aside the ecological and economical topic surrounding AI for a moment, I want to talk about the future of our jobs, and the steps I see necessary to adapt, and even thrive, in this new world.</p>
+          <TldrStudy variant={v.key}>
+            <p>You are not a developer anymore, you are a tech lead. Before prompting a coding agent, ask yourself if what you are asking for is doable for a junior dev without any knowledge of the project or the company whatsoever.</p>
+            <p>It is clear enough, scoped correctly, did you provide the correct amount of guidance and documentation for the junior to work autonomously? If not, re-work your prompt and context.</p>
+          </TldrStudy>
+          <h2>A glimpse into the future</h2>
+          <p>The recent advances in model capacities (at the time of writing, Opus 4.5 is out) and, more importantly, the consolidation of new techniques and tools using those models have allowed "AI assisted coding" to make huge leaps forward in the last few months.</p>
+        </Prose>
+      </div>
+    </Section>
+  ))}
+</BaseLayout>
+
+<script>
+  const buttons = document.querySelectorAll<HTMLButtonElement>('[data-lang-to]')
+  buttons.forEach(b => b.addEventListener('click', () => {
+    for (const el of document.querySelectorAll<HTMLElement>('[data-study-lang]'))
+      el.hidden = el.dataset.studyLang !== b.dataset.langTo
+    buttons.forEach(o => o.setAttribute('aria-pressed', String(o === b)))
+  }))
+</script>

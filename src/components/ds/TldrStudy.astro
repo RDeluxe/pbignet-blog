@@ -1,0 +1,117 @@
+---
+/**
+ * The TL;DR study (dev only, `/ds/tldr`). Pierrick wants a TL;DR at the head of a post, in his
+ * own prose: no list of ours, no big thesis (« nique tes listes à points »), and not a box
+ * that reads as one more section (« on dirait une section de plus dans l'article »).
+ *
+ * Round 2 (2026-12-01): he likes the label hanging in the margin, but bare, « on dirait que
+ * ça fait partie du corps du texte ». So the label stays in the margin and the text gets a
+ * container that is not a frame:
+ *
+ * - `margin`: no container, the round 1 reference.
+ * - `recessed`: the paper-2 fill, the recessed panel the doctrine keeps it for; no border.
+ * - `crosses`: only the callout's two registration crosses, top left and bottom right.
+ * - `dots`: the callout's dot grid, its pitch the line-height, no border.
+ *
+ * The text is his, as written; only the label leaves the sentence. The slot is reached with
+ * `:global`, as a Callout does: inside a wrapper, Prose's direct-child rules no longer reach.
+ */
+interface Props {
+  variant: 'margin' | 'recessed' | 'crosses' | 'dots'
+  label?: string
+}
+
+const { variant, label = 'TL;DR' } = Astro.props
+---
+
+<aside class="tl" data-variant={variant} aria-label={label}>
+  <span class="tl-label">{label}</span>
+  <div class="tl-in"><slot /></div>
+</aside>
+
+<style>
+  .tl {
+    /* the container's inner padding; the margin label sits on the first line, under it */
+    --tl-pad: 0px;
+
+    position: relative;
+    margin: 2.4em 0;
+  }
+  .tl[data-variant='recessed'] { --tl-pad: var(--space-l); }
+  /* the crosses hug the text's corners: a small inset, so they read as a pair, not a box */
+  .tl[data-variant='crosses'] { --tl-pad: var(--space-s); }
+  .tl[data-variant='crosses'] .tl-in { padding-inline: 0; }
+  .tl[data-variant='dots'] { --tl-pad: var(--space-l); }
+
+  /* his text at the body's size and leading, a step darker than the body (ink, not ink-2) */
+  .tl-in {
+    position: relative;
+    padding: var(--tl-pad);
+    font-family: var(--serif);
+    font-size: var(--fs-body);
+    line-height: var(--lh-body);
+    color: var(--ink);
+    text-wrap: pretty;
+  }
+  .tl-in :global(p),
+  .tl-in :global(ul) { margin: 0; }
+  .tl-in :global(:is(p, ul) + :is(p, ul)) { margin-top: 0.8em; }
+  .tl-in :global(ul) { padding-left: 1.2em; }
+  .tl .tl-in :global(li) { margin: 0; }
+  .tl .tl-in :global(li + li) { margin-top: 0.3em; }
+
+  /* the label: above the text on a narrow screen, in the margin on the first line on a wide one */
+  .tl-label {
+    display: block;
+    margin-bottom: var(--space-xs);
+    font-family: var(--sans);
+    font-weight: var(--w-bold);
+    font-size: 15px;
+    color: var(--accent-text);
+  }
+  /* above the text, the label keeps clear of the top-left cross */
+  @media (max-width: 959.98px) {
+    .tl[data-variant='crosses'] .tl-label { margin-bottom: var(--space-l); }
+  }
+  @media (min-width: 960px) {
+    .tl-label {
+      position: absolute;
+      right: calc(100% + var(--space-xl));
+      top: var(--tl-pad);
+      margin: 0;
+      line-height: calc(var(--fs-body) * var(--lh-body));
+      white-space: nowrap;
+    }
+  }
+
+  .tl[data-variant='recessed'] .tl-in { background: var(--paper-2); }
+
+  .tl[data-variant='crosses'] .tl-in::before,
+  .tl[data-variant='crosses'] .tl-in::after {
+    content: '';
+    position: absolute;
+    width: var(--cross-size);
+    height: var(--cross-size);
+    pointer-events: none;
+    background-image:
+      linear-gradient(var(--ink-2) 0 0),
+      linear-gradient(var(--ink-2) 0 0);
+    background-size: 1px 100%, 100% 1px;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+  .tl[data-variant='crosses'] .tl-in::before { top: calc(-1 * var(--cross-out)); left: calc(-1 * var(--cross-out)); }
+  .tl[data-variant='crosses'] .tl-in::after { right: calc(-1 * var(--cross-out)); bottom: calc(-1 * var(--cross-out)); }
+
+  /* the dots' pitch is the body's line-height (1lh), counted from the text, a half line up:
+     the rows fall on the line boxes' edges, between two lines, never on a baseline */
+  .tl[data-variant='dots'] .tl-in {
+    background-image: radial-gradient(var(--dot-ink) 1px, transparent 1.4px);
+    background-size: 1lh 1lh;
+    background-origin: content-box;
+    background-position: 0 -0.5lh;
+  }
+  /* every gap a whole line, so the rows stay in phase past a paragraph or a list item */
+  .tl[data-variant='dots'] .tl-in :global(:is(p, ul) + :is(p, ul)) { margin-top: 1lh; }
+  .tl[data-variant='dots'] .tl-in :global(li + li) { margin-top: 0; }
+</style>
