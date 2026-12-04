@@ -25,7 +25,7 @@ const printed = BY_ISSUE.filter(t => t.written).length
     <h1 class="title">AI glossary</h1>
     <div class="head-side">
       <p class="lede" lang="fr">Les mots que je répète à tout le monde sur le travail avec l’IA. Une planche par mot. Celles qui ne sont pas encore imprimées attendent leur billet.</p>
-      <p class="meta">Plates I–{roman(BY_ISSUE.length)} · {printed} printed · {BY_ISSUE.length - printed} in press</p>
+      <p class="meta">Planches I–{roman(BY_ISSUE.length)} · {printed} imprimée{printed > 1 ? 's' : ''} · {BY_ISSUE.length - printed}&nbsp;sous&nbsp;presse</p>
     </div>
   </header>
 
@@ -35,14 +35,14 @@ const printed = BY_ISSUE.filter(t => t.written).length
         <canvas class="emblem" data-emblem={t.slug} aria-hidden="true"></canvas>
         <div class="cap">
           <span class="pl">Pl. {roman(i + 1)}{t.filler && <span class="dag" title="Terme de remplissage"> †</span>}</span>
-          <span class="state">{t.written ? 'Printed' : 'In press'}</span>
+          <span class="state">{t.written ? 'Imprimée' : 'Sous presse'}</span>
         </div>
         <h2 class="term" lang="en">
           {t.written ? <a class="cover-link" href="#">{t.term}</a> : <ComingSoon>{t.term}</ComingSoon>}
         </h2>
         <p class="ipa" lang="en">{t.ipa} <i>{t.pos}</i></p>
         <p class="gloss" lang="fr">{t.gloss}{t.example && <> <i>« {t.example} »</i></>}</p>
-        {t.written && <span class="read" aria-hidden="true">Read · 3 min ↗</span>}
+        {t.written && <span class="read" aria-hidden="true">Lire · 3 min ↗</span>}
       </li>
     ))}
   </ol>

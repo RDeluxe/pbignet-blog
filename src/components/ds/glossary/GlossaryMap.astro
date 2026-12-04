@@ -107,7 +107,7 @@ const written = TERMS.filter(t => t.written).length
 
 <div class="map-page">
   <header class="head">
-    <p class="meta">Sheet 01 · {TERMS.length} summits · {written} surveyed</p>
+    <p class="meta">Feuille 01 · {TERMS.length} sommets · {written} relevé{written > 1 ? 's' : ''}</p>
     <h1 class="title">AI glossary</h1>
     <p class="lede" lang="fr">Les mots que je répète à tout le monde sur le travail avec l’IA, relevés comme un terrain&#8239;: un sommet par mot, rangé dans sa famille, et un sentier quand deux mots se répondent.</p>
   </header>
@@ -148,10 +148,10 @@ const written = TERMS.filter(t => t.written).length
       </div>
     )
   })}
-  <p class="legend" aria-hidden="true"><span>▲ written</span><span>△ to come</span><span class="leg-trail">see also</span><span class="leg-rule">column: the word’s family · row: its rank in it</span></p>
+  <p class="legend" aria-hidden="true"><span>▲ écrit</span><span>△ à venir</span><span class="leg-trail">voir aussi</span><span class="leg-rule">colonne&#8239;: la famille du mot · rangée&#8239;: son rang</span></p>
 
   <section class="gaz" aria-labelledby="gaz-title">
-    <h2 id="gaz-title" class="gaz-title">Gazetteer</h2>
+    <h2 id="gaz-title" class="gaz-title">Répertoire</h2>
     <ol class="rows">
       {BY_ISSUE.map((t, i) => (
         <li class="row" data-slug={t.slug} data-written={t.written ? 'on' : 'off'}>
@@ -165,7 +165,7 @@ const written = TERMS.filter(t => t.written).length
             {t.example && <> <i>« {t.example} »</i></>}
             <span class="row-see">→&nbsp;{t.see.map(s => bySlug(s).term).join(', ')}</span>
           </span>
-          <span class="row-state">{t.written ? 'Read ↗' : 'To come'}</span>
+          <span class="row-state">{t.written ? 'Lire ↗' : 'À venir'}</span>
         </li>
       ))}
     </ol>

@@ -33,7 +33,7 @@ const last = TERMS[TERMS.length - 1]
     </p>
   </header>
 
-  <nav class="thumbs" aria-label="Letters">
+  <nav class="thumbs" aria-label="Lettres">
     {ALPHABET.map(l => letters.includes(l)
       ? <a class="tab" data-on href={`#dict-${l.toLowerCase()}`}>{l}</a>
       : <span class="tab" aria-hidden="true">{l}</span>)}
