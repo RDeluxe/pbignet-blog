@@ -111,16 +111,40 @@ export function contours(summits: Summit[], { w, h, cell = 8, levels = 18, seed 
   return out
 }
 
-/** a dotted trail between two summits, bowed to one side */
-export function trail(p: Summit, q: Summit, w: number, h: number): string {
+/**
+ * a dotted trail between two summits. Names run to the right of their mark, centred on it, so
+ * a trail leaves and reaches each summit `drop` units below its mark and sags downwards:
+ * it passes under the names, never through them.
+ */
+const TRIM = 0.14
+
+export function trail(p: Summit, q: Summit, w: number, h: number, drop = 0): string {
   const x1 = p.u * w
-  const y1 = p.v * h
+  const y1 = p.v * h + drop
   const x2 = q.u * w
-  const y2 = q.v * h
+  const y2 = q.v * h + drop
   const mx = (x1 + x2) / 2
   const my = (y1 + y2) / 2
   const bow = 0.16
-  const cx = mx - (y2 - y1) * bow
-  const cy = my + (x2 - x1) * bow
-  return `M${x1.toFixed(1)} ${y1.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`
+  const dx = x2 - x1
+  const dy = y2 - y1
+  // the normal that points down; between two summits of one column, the one that points left
+  const nx = dx === 0 ? -Math.abs(dy) : dx > 0 ? -dy : dy
+  const ny = Math.abs(dx)
+  const cx = mx + nx * bow
+  const cy = my + ny * bow
+  // the trail stops short of both summits, so it never runs under a name
+  const at = (t: number): [number, number] => [
+    (1 - t) ** 2 * x1 + 2 * (1 - t) * t * cx + t * t * x2,
+    (1 - t) ** 2 * y1 + 2 * (1 - t) * t * cy + t * t * y2,
+  ]
+  const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
+  const [t0, t1] = [TRIM, 1 - TRIM]
+  const [sx, sy] = at(t0)
+  const [ex, ey] = at(t1)
+  // the control point of the sub-curve [t0, t1] (de Casteljau)
+  const qx = lerp(lerp(x1, cx, t0), lerp(cx, x2, t0), t1)
+  const qy = lerp(lerp(y1, cy, t0), lerp(cy, y2, t0), t1)
+  const f = (n: number): string => n.toFixed(1)
+  return `M${f(sx)} ${f(sy)}Q${f(qx)} ${f(qy)} ${f(ex)} ${f(ey)}`
 }

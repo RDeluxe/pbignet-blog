@@ -2,9 +2,10 @@
 /**
  * DS study (dev only), AI glossary page, direction « Les planches »: one plate per term,
  * like the plates of a natural history book. Each term has its emblem, a figure drawn in
- * the trame (Bayer 4×4, the page ink): a pile that grows for compound effect, nested frames
- * for context engineering, a loop, a neck, a block that melts for slop, a scaffold far bigger
- * than what it holds for harness, one clean shape among rough drafts for taste.
+ * the trame (Bayer 4×4, the page ink): a pile that grows for compound effect, a page and the
+ * window chosen in it for context engineering, a ring and its runner, a neck, a block that
+ * melts for slop, a sphere caught in a net of straps and tied to a peg for harness, one clean shape among
+ * rough drafts for taste. One texture per figure: the trame, never a solid.
  *
  * The printing IS the status: a written term's plate is printed in full; a term to come is
  * the same figure, under-inked: pale, the ink starved in streaks. Hovering a plate runs the
@@ -85,44 +86,64 @@ const FIELDS: Record<string, Field> = {
     const strata = 0.5 + 0.5 * Math.sin((y / Math.max(h, 0.05)) * 26)
     return clamp(0.42 + 0.38 * (y / h) + 0.22 * strata)
   },
-  // nested frames closing on one point: what the model reads
-  'context-engineering': (u, v, a) => {
-    const x = (u - 0.5) * a
-    const y = v - 0.5
-    const d = Math.max(Math.abs(x) / a * 2, Math.abs(y) * 2)
-    const rings = 0.5 + 0.5 * Math.cos(d * Math.PI * 2 * 5.5)
-    return clamp(rings * (1.05 - d) + band(d, 0.06) * 0.9)
+  // context engineering: a page of lines, and the window chosen out of it, the only part
+  // that is printed dark: what the model gets to read
+  'context-engineering': (u, v) => {
+    const edge = 0.012
+    const onX = (Math.abs(u - 0.13) < edge || Math.abs(u - 0.83) < edge) && v > 0.27 && v < 0.73
+    const onY = (Math.abs(v - 0.27) < edge || Math.abs(v - 0.73) < edge) && u > 0.13 && u < 0.83
+    if (onX || onY)
+      return 0.84
+    const rows = 13
+    const ry = v * rows
+    const row = Math.floor(ry)
+    const fy = ry - row
+    if (fy < 0.3 || fy > 0.7)
+      return 0
+    const len = 0.5 + 0.48 * hash(row, 3)
+    if (u > len || vnoise(u * 16, row * 3.1) < 0.22)
+      return 0
+    const win = u > 0.16 && u < 0.8 && v > 0.3 && v < 0.7
+    return win ? 0.8 : 0.2
   },
-  // a ring whose ink fades round it: a loop, its head dense, its tail thin
+  // everything is a loop: one thin ring, and the runner going round it
   'everything-is-a-loop': (u, v, a) => {
     const x = (u - 0.5) * a
     const y = v - 0.5
-    const r = Math.hypot(x, y)
-    const t = (Math.atan2(y, x) + Math.PI) / (Math.PI * 2)
-    return clamp(band(r - 0.3, 0.1) * 1.5 * (0.85 + 0.15 * t)) + band(r, 0.035)
+    // the runner, a disc wider than the ring it sits on
+    if (Math.hypot(x - 0.3 * Math.SQRT1_2, y + 0.3 * Math.SQRT1_2) < 0.075)
+      return 0.85
+    return Math.abs(Math.hypot(x, y) - 0.3) < 0.03 ? 0.84 : 0
   },
-  // the harness: a light scaffold of posts, ledgers and braces, far bigger than the small
-  // solid block it holds at its foot
+  // the harness: the model, a sphere shaded as an engraving would, caught in a net of
+  // straps, and tied by one line to a peg in the ground, like a balloon
   'harness': (u, v, a) => {
     const x = (u - 0.5) * a
-    const y = v - 0.5
-    if (Math.abs(x) < 0.1 && y > 0.16 && y < 0.4)
-      return 1
-    const Wd = Math.min(0.4 * a, 0.6)
-    const H = 0.4
-    if (Math.abs(x) > Wd + 0.015 || Math.abs(y) > H + 0.015)
-      return 0
-    const nx = 3
-    const ny = 4
-    const gx = (x + Wd) / (2 * Wd) * nx
-    const gy = (y + H) / (2 * H) * ny
-    const lx = gx - Math.floor(gx)
-    const ly = gy - Math.floor(gy)
-    const post = band(Math.min(lx, 1 - lx), 0.014 * nx / (2 * Wd))
-    const ledger = band(Math.min(ly, 1 - ly), 0.012 * ny / (2 * H))
-    const flip = (Math.floor(gx) + Math.floor(gy)) % 2 === 0
-    const brace = band(flip ? lx - ly : lx - (1 - ly), 0.04)
-    return Math.max(post, ledger * 0.85, brace * 0.5) > 0.3 ? 0.62 : 0
+    const y = v
+    const cy = 0.36
+    const R = 0.24
+    const d = Math.hypot(x, y - cy)
+    const equator = band((x / R) ** 2 + ((y - cy) / (0.3 * R)) ** 2 - 1, 0.3)
+    const meridian = band((x / (0.42 * R)) ** 2 + ((y - cy) / R) ** 2 - 1, 0.3)
+    if (d < R) {
+      if (equator > 0.3 || meridian > 0.3)
+        return 0.85
+      // its rim, then light from the top left: the shade rises to the bottom right
+      if (d > R * 0.9)
+        return 0.84
+      return 0.12 + 0.3 * clamp(0.5 + 0.5 * ((x + y - cy) / R) * 0.8)
+    }
+    const seg = (ax: number, ay: number, bx: number, by: number): number => {
+      const t = clamp(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2))
+      return Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay))
+    }
+    const peg = 0.9
+    if (seg(0, cy + R, 0, peg) < 0.014)
+      return 0.8
+    // the peg, then the ground it is driven into
+    if (seg(-0.03, peg - 0.05, 0.03, peg - 0.05) < 0.014 || (Math.abs(y - peg) < 0.012 && Math.abs(x) < 0.22))
+      return 0.8
+    return 0
   },
   // a neck: a crowd above, a trickle below
   'review-bottleneck': (u, v, a) => {
@@ -142,7 +163,7 @@ const FIELDS: Record<string, Field> = {
     const l = 0.28 - 0.02 * k + wob
     const r = 0.72 + 0.02 * k - wob
     if (v > top && v < bot && u > l && u < r)
-      return 0.85
+      return 0.45 + 0.35 * (1 - k)
     // the drips: each column runs down as far as its noise says
     const reach = bot + 0.36 * vnoise(u * 16, 7) ** 2
     const col = band((u * 40) % 1 - 0.5, 0.42)
@@ -199,10 +220,12 @@ function draw(canvas: HTMLCanvasElement, inked: number, jitter: number): void {
       // a printer's margin round every figure: nothing runs to the edge of its plate
       const u = ((x + 0.5) / W - MARGIN) / (1 - 2 * MARGIN)
       const v = ((y + 0.5) / H - MARGIN) / (1 - 2 * MARGIN)
-      const f = u < 0 || u > 1 || v < 0 || v > 1 ? 0 : field(u, v, aspect)
+      // one texture per figure, the trame: it never closes into a solid
+      const f = u < 0 || u > 1 || v < 0 || v > 1 ? 0 : Math.min(0.84, field(u, v, aspect))
       const th = (BAYER4[(y % 4) * 4 + (x % 4)] + 0.5) / 16 + (Math.random() - 0.5) * jitter
-      // the roller runs short of ink in horizontal streaks
-      if (th < f && vnoise(x / (W * 0.18), y / 2.6) >= starve) {
+      // the roller runs short of ink in horizontal streaks, in the shading only: the drawn
+      // lines (0.8 and up) keep their ink, so a pale figure still says its word
+      if (th < f && (f >= 0.8 || vnoise(x / Math.min(W * 0.18, 22), y / 2.6) >= starve)) {
         const o = (y * W + x) * 4
         img.data[o] = rgb[0]
         img.data[o + 1] = rgb[1]

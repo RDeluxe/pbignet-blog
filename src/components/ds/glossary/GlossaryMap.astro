@@ -23,12 +23,15 @@ type Sheet = 'land' | 'port'
  * The rule that places a word (no hand placement, so the sheet holds at twenty words):
  * its column is its family (`FAMILIES`), its row is its rank in that family, in the order the
  * posts come out. One word per cell, so two names never meet. A written word is a high
- * summit, a word to come a low one. The sheet grows downwards, one row at a time, as the
- * series grows. Landscape: the four families side by side. Portrait: two by two.
+ * summit, a word to come a low one. Within its cell a summit is nudged (place, height) by a
+ * seed drawn from its name, and a few nameless hills lie between, so the families read as a
+ * relief, not a table. The sheet is cut to what it holds and grows downwards, one row at a
+ * time, as the series grows. Landscape: the four families side by side. Portrait: two by two.
  */
 const W = { land: 1200, port: 600 }
 const ROW_H = { land: 190, port: 190 }
-const MIN_ROWS = 3
+const MIN_ROWS = 2
+const HILLS = 9
 
 function seeded(slug: string, k: number): number {
   let h = 2166136261
@@ -50,7 +53,7 @@ function layout(kind: Sheet) {
   // the portrait sheet stacks the families in bands of two
   const bands = kind === 'land' ? [FAMILIES.map((_, i) => i)] : [[0, 1], [2, 3]]
   const bandRows = bands.map(b => Math.max(kind === 'land' ? MIN_ROWS : 1, ...b.map(famSize)) + (kind === 'port' ? 0.5 : 0))
-  const rows = bandRows.reduce((a, b) => a + b, 0) + (kind === 'land' ? 0.5 : 0)
+  const rows = bandRows.reduce((a, b) => a + b, 0) + (kind === 'land' ? 0.5 : 0) + 0.15
   const w = W[kind]
   const h = Math.round(rows * ROW_H[kind])
   const top = (band: number): number => bandRows.slice(0, band).reduce((a, b) => a + b, 0) + 0.5
@@ -61,23 +64,27 @@ function layout(kind: Sheet) {
   }
   const spot = (slug: string): [number, number] => {
     const { col, row } = cell(slug)
-    // the mark sits near the left of its cell, nudged a little so the terrain is not a grid
-    return [(col + 0.1 + 0.08 * seeded(slug, 1)) / cols, (row + 0.4 + 0.2 * seeded(slug, 2)) * ROW_H[kind] / h]
+    // the mark sits in the left part of its cell, nudged by its seed so the terrain is not a
+    // grid; its name runs to the right, inside the cell
+    return [(col + 0.24 + 0.16 * seeded(slug, 1)) / cols, (row + 0.22 + 0.56 * seeded(slug, 2)) * ROW_H[kind] / h]
   }
   const regions: Region[] = FAMILIES.map((f, i) => {
     const band = bands.findIndex(b => b.includes(i))
     return { label: f.label, u: (bands[band].indexOf(i) + 0.06) / cols, v: (top(band) - 0.42) * ROW_H[kind] / h, w: 1 / cols }
   })
-  return { w, h, cols, spot, regions, bandTops: bands.map((_, i) => top(i) - 0.5).map(r => r * ROW_H[kind] / h) }
+  const hills = Array.from({ length: HILLS }, (_, i) => [seeded(`hill-${kind}`, i), 0.12 + 0.82 * seeded(`hill-${kind}`, i + 50)] as [number, number])
+  return { w, h, cols, spot, regions, hills, bandTops: bands.map((_, i) => top(i) - 0.5).map(r => r * ROW_H[kind] / h) }
 }
 
 function sheet(kind: Sheet) {
   const L = layout(kind)
   const summits: Summit[] = TERMS.map((t) => {
     const [u, v] = L.spot(t.slug)
-    return { slug: t.slug, u, v, a: t.written ? 1 : 0.42 + 0.2 * seeded(t.slug, 3), s: (t.written ? 0.11 : 0.08) * (kind === 'land' ? 1 : 1.1) }
+    return { slug: t.slug, u, v, a: t.written ? 1 : 0.32 + 0.4 * seeded(t.slug, 3), s: (t.written ? 0.085 : 0.05 + 0.04 * seeded(t.slug, 4)) * (kind === 'land' ? 1 : 1.2) }
   })
-  const lines = contours(summits, { w: L.w, h: L.h, cell: 8, levels: 18, seed: kind === 'land' ? 7 : 3 })
+  // nameless hills between the words: relief, nothing to read
+  const hills: Summit[] = L.hills.map(([u, v], i) => ({ slug: `hill-${i}`, u, v, a: 0.14 + 0.18 * seeded(`hill-${kind}`, i + 90), s: 0.05 + 0.05 * seeded(`hill-${kind}`, i + 120) }))
+  const lines = contours([...summits, ...hills], { w: L.w, h: L.h, cell: 8, levels: 18, seed: kind === 'land' ? 7 : 3 })
   const seen = new Set<string>()
   const trails: string[] = []
   for (const t of TERMS) {
@@ -86,7 +93,7 @@ function sheet(kind: Sheet) {
       if (seen.has(key))
         continue
       seen.add(key)
-      trails.push(trail(summits.find(p => p.slug === t.slug)!, summits.find(p => p.slug === s)!, L.w, L.h))
+      trails.push(trail(summits.find(p => p.slug === t.slug)!, summits.find(p => p.slug === s)!, L.w, L.h, kind === 'land' ? 34 : 40))
     }
   }
   return { ...L, summits, lines, trails }
@@ -277,7 +284,7 @@ const written = TERMS.filter(t => t.written).length
     display: flex;
     align-items: baseline;
     gap: var(--space-optical-6);
-    max-width: calc(var(--cell-w) * 0.84);
+    max-width: calc(var(--cell-w) * 0.74);
     padding: 2px 6px 2px 4px;
     background: var(--paper);
     transform: translate(-10px, -50%);
