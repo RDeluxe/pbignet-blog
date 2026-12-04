@@ -3,11 +3,13 @@
  * DS study (dev only), AI glossary page, direction « Les planches »: one plate per term,
  * like the plates of a natural history book. Each term has its emblem, a figure drawn in
  * the trame (Bayer 4×4, the page ink): a pile that grows for compound effect, nested frames
- * for context engineering, a loop, a neck, a spill, one dense square for taste.
+ * for context engineering, a loop, a neck, a block that melts for slop, a scaffold far bigger
+ * than what it holds for harness, one clean shape among rough drafts for taste.
  *
  * The printing IS the status: a written term's plate is printed in full; a term to come is
- * still in press, its trame at a third of its level. Hovering a plate in press runs the
- * press: the trame boils up, then falls back. Reduced motion: still plates, no boil.
+ * the same figure, under-inked: pale, the ink starved in streaks. Hovering a plate runs the
+ * press: the ink comes up while the trame boils, then falls back. On a touch screen the press
+ * runs as the plate crosses the middle of the screen. Reduced motion: still plates, no boil.
  *
  * The tiles are D2 (bare at rest, corner crosses + ink border + paper-2 on hover).
  */
@@ -21,7 +23,7 @@ const printed = BY_ISSUE.filter(t => t.written).length
   <header class="head">
     <h1 class="title">AI glossary</h1>
     <div class="head-side">
-      <p class="lede" lang="fr">Les mots que je répète à tout le monde sur le travail avec l’IA. Une planche par mot ; celles qui ne sont pas encore imprimées attendent leur billet.</p>
+      <p class="lede" lang="fr">Les mots que je répète à tout le monde sur le travail avec l’IA. Une planche par mot. Celles qui ne sont pas encore imprimées attendent leur billet.</p>
       <p class="meta">Plates I–{ROMAN[BY_ISSUE.length - 1]} · {printed} printed · {BY_ISSUE.length - printed} in press</p>
     </div>
   </header>
@@ -37,6 +39,7 @@ const printed = BY_ISSUE.filter(t => t.written).length
         <h2 class="term" lang="en">
           {t.written ? <a class="cover-link" href="#">{t.term}</a> : <ComingSoon>{t.term}</ComingSoon>}
         </h2>
+        <p class="ipa" lang="en">{t.ipa} <i>{t.pos}</i></p>
         <p class="gloss" lang="fr">{t.gloss}{t.example && <> <i>« {t.example} »</i></>}</p>
         {t.written && <span class="read" aria-hidden="true">Read · 3 min ↗</span>}
       </li>
@@ -96,17 +99,30 @@ const FIELDS: Record<string, Field> = {
     const y = v - 0.5
     const r = Math.hypot(x, y)
     const t = (Math.atan2(y, x) + Math.PI) / (Math.PI * 2)
-    return clamp(band(r - 0.3, 0.09) * (0.15 + 0.9 * t)) + band(r, 0.035)
+    return clamp(band(r - 0.3, 0.1) * 1.5 * (0.85 + 0.15 * t)) + band(r, 0.035)
   },
-  // the model held by straps: a disc, two straps, a frame
+  // the harness: a light scaffold of posts, ledgers and braces, far bigger than the small
+  // solid block it holds at its foot
   'harness': (u, v, a) => {
     const x = (u - 0.5) * a
     const y = v - 0.5
-    const r = Math.hypot(x, y)
-    const disc = r < 0.17 ? 0.85 : 0
-    const straps = Math.max(band(x, 0.025), band(y, 0.025), band(x - y, 0.02) * 0.6) * (r > 0.19 ? 0.75 : 0)
-    const frame = Math.max(band(Math.abs(x) - 0.4, 0.02), band(Math.abs(y) - 0.4, 0.02)) * (Math.abs(x) < 0.42 && Math.abs(y) < 0.42 ? 1 : 0)
-    return clamp(Math.max(disc, straps, frame))
+    if (Math.abs(x) < 0.1 && y > 0.16 && y < 0.4)
+      return 1
+    const Wd = Math.min(0.4 * a, 0.6)
+    const H = 0.4
+    if (Math.abs(x) > Wd + 0.015 || Math.abs(y) > H + 0.015)
+      return 0
+    const nx = 3
+    const ny = 4
+    const gx = (x + Wd) / (2 * Wd) * nx
+    const gy = (y + H) / (2 * H) * ny
+    const lx = gx - Math.floor(gx)
+    const ly = gy - Math.floor(gy)
+    const post = band(Math.min(lx, 1 - lx), 0.014 * nx / (2 * Wd))
+    const ledger = band(Math.min(ly, 1 - ly), 0.012 * ny / (2 * H))
+    const flip = (Math.floor(gx) + Math.floor(gy)) % 2 === 0
+    const brace = band(flip ? lx - ly : lx - (1 - ly), 0.04)
+    return Math.max(post, ledger * 0.85, brace * 0.5) > 0.3 ? 0.62 : 0
   },
   // a neck: a crowd above, a trickle below
   'review-bottleneck': (u, v, a) => {
@@ -117,26 +133,53 @@ const FIELDS: Record<string, Field> = {
       return 0
     return y < 0 ? 0.55 + 0.4 * (-y * 2) : 0.18 + 0.1 * vnoise(u * 30, v * 30)
   },
-  // a spill: what runs everywhere and looks finished
+  // slop: a block that looks finished at the top, and melts down into a puddle
   'slop': (u, v) => {
-    const n = vnoise(u * 4, v * 3) * 0.6 + vnoise(u * 9, v * 7) * 0.3 + vnoise(u * 22, v * 18) * 0.1
-    const drip = 0.25 * v + 0.15 * Math.max(0, Math.sin(u * 23)) * v
-    const level = n + drip
-    return level > 0.62 ? clamp(0.35 + (level - 0.62) * 1.6) : 0
+    const top = 0.14
+    const bot = 0.5
+    const k = clamp((v - top) / (bot - top))
+    const wob = 0.05 * k * k * (vnoise(v * 18, 1) - 0.5)
+    const l = 0.28 - 0.02 * k + wob
+    const r = 0.72 + 0.02 * k - wob
+    if (v > top && v < bot && u > l && u < r)
+      return 0.85
+    // the drips: each column runs down as far as its noise says
+    const reach = bot + 0.36 * vnoise(u * 16, 7) ** 2
+    const col = band((u * 40) % 1 - 0.5, 0.42)
+    if (v >= bot && v < reach && u > l && u < r)
+      return 0.7 * col
+    // the puddle
+    const e = ((u - 0.5) / 0.44) ** 2 + ((v - 0.9) / (0.07 + 0.03 * vnoise(u * 9, 3))) ** 2
+    return e < 1 ? 0.5 + 0.2 * vnoise(u * 20, v * 20) : 0
   },
-  // a sparse field, and one square that is right
+  // taste: rough drafts scattered on the plate, and the one clean shape among them
   'taste': (u, v, a) => {
     const x = u * a
-    const sq = Math.abs(x - 0.62 * a) < 0.09 && Math.abs(v - 0.38) < 0.09
-    return sq ? 1 : 0.16
+    const dots: [number, number][] = [[0.14, 0.2], [0.38, 0.14], [0.66, 0.24], [0.88, 0.16], [0.22, 0.52], [0.78, 0.5], [0.12, 0.84], [0.4, 0.8], [0.66, 0.86], [0.9, 0.78]]
+    const cx = 0.52 * a
+    const cy = 0.48
+    if (Math.hypot(x - cx, v - cy) < 0.12)
+      return 1
+    for (const [du, dv] of dots) {
+      const dx = x - du * a
+      const dy = v - dv
+      const r = Math.hypot(dx, dy)
+      const edge = 0.075 + 0.03 * (vnoise(Math.atan2(dy, dx) * 2 + du * 9, dv * 9) - 0.5) * 2
+      if (r < edge)
+        return 0.32 + 0.2 * vnoise(x * 60, v * 60)
+    }
+    return 0
   },
 }
 
 const CELL = 3 // px per dot on screen
-const PRESS = 0.34 // a plate in press: a third of its trame
+const PALE = 0.3 // a plate in press: the ink that reached the paper
+const STARVE = 0.42
+const MARGIN = 0.06 // and how much of it the starved roller dropped, in streaks
 const ink = (): string => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#3d491d'
 
-function draw(canvas: HTMLCanvasElement, level: number, jitter: number): void {
+/** `inked` in [0, 1]: 1 is a full print, 0 the plate in press */
+function draw(canvas: HTMLCanvasElement, inked: number, jitter: number): void {
   const field = FIELDS[canvas.dataset.emblem ?? '']
   if (!field)
     return
@@ -149,16 +192,22 @@ function draw(canvas: HTMLCanvasElement, level: number, jitter: number): void {
   const hex = ink().replace('#', '')
   const rgb = [0, 2, 4].map(i => Number.parseInt(hex.slice(i, i + 2), 16))
   const aspect = W / H
+  const alpha = Math.round(255 * (PALE + (1 - PALE) * inked))
+  const starve = STARVE * (1 - inked)
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
-      const f = field((x + 0.5) / W, (y + 0.5) / H, aspect) * level
+      // a printer's margin round every figure: nothing runs to the edge of its plate
+      const u = ((x + 0.5) / W - MARGIN) / (1 - 2 * MARGIN)
+      const v = ((y + 0.5) / H - MARGIN) / (1 - 2 * MARGIN)
+      const f = u < 0 || u > 1 || v < 0 || v > 1 ? 0 : field(u, v, aspect)
       const th = (BAYER4[(y % 4) * 4 + (x % 4)] + 0.5) / 16 + (Math.random() - 0.5) * jitter
-      if (th < f) {
+      // the roller runs short of ink in horizontal streaks
+      if (th < f && vnoise(x / (W * 0.18), y / 2.6) >= starve) {
         const o = (y * W + x) * 4
         img.data[o] = rgb[0]
         img.data[o + 1] = rgb[1]
         img.data[o + 2] = rgb[2]
-        img.data[o + 3] = 255
+        img.data[o + 3] = alpha
       }
     }
   }
@@ -166,38 +215,54 @@ function draw(canvas: HTMLCanvasElement, level: number, jitter: number): void {
 }
 
 const tiles = [...document.querySelectorAll<HTMLElement>('.plates .tile')]
-const restOf = (tile: HTMLElement): number => (tile.dataset.state === 'printed' ? 1 : PRESS)
+const restOf = (tile: HTMLElement): number => (tile.dataset.state === 'printed' ? 1 : 0)
 const paint = (): void => tiles.forEach(t => draw(t.querySelector('canvas')!, restOf(t), 0))
 paint()
 new ResizeObserver(paint).observe(document.querySelector('.plates .grid')!)
 
-// hover runs the press: the level climbs to full while the trame boils, then falls back
+// the press: the ink comes up while the trame boils, then falls back
+const runs = new Map<HTMLElement, (target: number) => void>()
 for (const tile of tiles) {
   const canvas = tile.querySelector('canvas')!
   let raf = 0
   let level = restOf(tile)
   let last = 0
-  const run = (target: number): void => {
+  runs.set(tile, (target: number): void => {
     cancelAnimationFrame(raf)
     if (still()) {
       draw(canvas, restOf(tile), 0)
       return
     }
     const tick = (now: number): void => {
-      level += (target - level) * 0.08
+      level += (target - level) * 0.07
       if (now - last > 100) { // the boil: 10 steps a second, as the house trame
         last = now
         draw(canvas, level, 0.12)
       }
-      if (Math.abs(target - level) > 0.01 || target !== restOf(tile))
+      if (Math.abs(target - level) > 0.01)
         raf = requestAnimationFrame(tick)
       else
-        draw(canvas, restOf(tile), 0)
+        draw(canvas, target, target === restOf(tile) ? 0 : 0.06)
     }
     raf = requestAnimationFrame(tick)
+  })
+}
+
+if (matchMedia('(hover: hover)').matches) {
+  for (const [tile, run] of runs) {
+    tile.addEventListener('mouseenter', () => run(1))
+    tile.addEventListener('mouseleave', () => run(restOf(tile)))
   }
-  tile.addEventListener('mouseenter', () => run(1))
-  tile.addEventListener('mouseleave', () => run(restOf(tile)))
+}
+else {
+  // no hover on a touch screen: a plate goes through the press as it crosses the middle band
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      const tile = e.target as HTMLElement
+      runs.get(tile)!(e.isIntersecting ? 1 : restOf(tile))
+    }
+  }, { rootMargin: '-40% 0px -40% 0px' })
+  tiles.forEach(t => io.observe(t))
 }
 </script>
 
@@ -318,20 +383,39 @@ for (const tile of tiles) {
   .tile[data-state='printed'] .state { color: var(--accent-text); }
   .dag { font-family: var(--serif); letter-spacing: 0; }
 
+  /* a word to come: Archivo, ink-3, a faint dotted rule; the written word alone is Anton, in
+     the accent, the one live link of the page */
   .term {
     margin: 0;
+    font-family: var(--sans);
+    font-weight: var(--w-semibold);
+    font-size: var(--fs-title);
+    line-height: var(--lh-title);
+    letter-spacing: var(--tr-title);
+  }
+  .term :global(.word) {
+    color: var(--ink-2);
+    text-decoration-thickness: 1px;
+    text-decoration-color: var(--line-strong);
+  }
+  .tile[data-state='printed'] .term {
     font-family: var(--display);
     font-weight: var(--w-regular);
-    font-size: clamp(24px, 2.2vw, 30px);
-    line-height: 1.14; /* room for the dotted underline of a coming-soon word over two lines */
+    font-size: clamp(36px, 4vw, 60px);
+    line-height: 0.95;
     letter-spacing: 0.01em;
     text-transform: uppercase;
   }
-  .tile[data-size='wide'] .term { font-size: clamp(32px, 3.6vw, 52px); }
+  .ipa {
+    margin: calc(-1 * var(--space-2xs)) 0 0;
+    font-family: var(--serif);
+    font-size: var(--fs-body-xs);
+    color: var(--ink-3);
+  }
 
   /* the written plate: the whole tile is its link */
   .cover-link {
-    color: var(--ink);
+    color: var(--accent-text);
     text-decoration: none;
   }
   .cover-link::before {
@@ -377,7 +461,7 @@ for (const tile of tiles) {
   @media (max-width: 560px) {
     .grid { gap: var(--space-s); }
     .tile { padding: var(--space-s); gap: var(--space-xs); }
-    .term { font-size: 20px; }
+    .tile[data-state='printed'] .term { font-size: 34px; }
     .gloss { font-size: var(--fs-body-xs); }
   }
 </style>

@@ -21,7 +21,18 @@ export interface GlossaryTerm {
   filler: boolean
   /** cross-references, by slug */
   see: string[]
+  /** the family the word belongs to: its column on the map (« La carte ») */
+  family: Family
 }
+
+/** four families, the four columns of the map, in their order on the sheet */
+export type Family = 'output' | 'context' | 'loop' | 'judgment'
+export const FAMILIES: { key: Family, label: string }[] = [
+  { key: 'output', label: 'What it makes' },
+  { key: 'context', label: 'What it reads' },
+  { key: 'loop', label: 'How it runs' },
+  { key: 'judgment', label: 'What stays ours' },
+]
 
 export const TERMS: GlossaryTerm[] = [
   {
@@ -34,6 +45,7 @@ export const TERMS: GlossaryTerm[] = [
     written: true,
     filler: false,
     see: ['slop', 'review-bottleneck'],
+    family: 'output',
   },
   {
     slug: 'context-engineering',
@@ -44,6 +56,7 @@ export const TERMS: GlossaryTerm[] = [
     written: false,
     filler: true,
     see: ['harness'],
+    family: 'context',
   },
   {
     slug: 'everything-is-a-loop',
@@ -54,6 +67,7 @@ export const TERMS: GlossaryTerm[] = [
     written: false,
     filler: true,
     see: ['harness'],
+    family: 'loop',
   },
   {
     slug: 'harness',
@@ -64,6 +78,7 @@ export const TERMS: GlossaryTerm[] = [
     written: false,
     filler: true,
     see: ['context-engineering', 'everything-is-a-loop'],
+    family: 'context',
   },
   {
     slug: 'review-bottleneck',
@@ -74,6 +89,7 @@ export const TERMS: GlossaryTerm[] = [
     written: false,
     filler: true,
     see: ['slop', 'taste'],
+    family: 'loop',
   },
   {
     slug: 'slop',
@@ -84,6 +100,7 @@ export const TERMS: GlossaryTerm[] = [
     written: false,
     filler: true,
     see: ['compound-effect'],
+    family: 'output',
   },
   {
     slug: 'taste',
@@ -94,6 +111,7 @@ export const TERMS: GlossaryTerm[] = [
     written: false,
     filler: true,
     see: ['review-bottleneck'],
+    family: 'judgment',
   },
 ]
 

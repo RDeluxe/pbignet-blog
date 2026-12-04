@@ -1,7 +1,8 @@
 ---
 /**
- * DS (dev only): the three directions for the « AI glossary » series page, side by side to
- * be chosen. Each opens on its own page, at full width and on the phone.
+ * DS (dev only): the directions for the « AI glossary » series page, side by side to
+ * be chosen. Each opens on its own page, at full width and on the phone. The third, « Le
+ * dictionnaire » (/ds/ai-glossary-dictionary), stays in the code but is out of the running.
  */
 import CollCard from '../../components/CollCard.astro'
 import Grid from '../../components/primitives/Grid.astro'
@@ -12,12 +13,6 @@ import SectionHead from '../../components/SectionHead.astro'
 import BaseLayout from '../../layouts/BaseLayout.astro'
 
 const DIRECTIONS = [
-  {
-    href: '/ds/ai-glossary-dictionary',
-    title: 'Le dictionnaire',
-    tag: 'Typographie',
-    description: 'Une page arrachée d’un dictionnaire imprimé : mots-guides, entrées en deux colonnes, prononciation, renvois, et un index à onglets découpé dans la tranche.',
-  },
   {
     href: '/ds/ai-glossary-plates',
     title: 'Les planches',
@@ -33,18 +28,18 @@ const DIRECTIONS = [
 ]
 ---
 
-<BaseLayout title="AI glossary, trois directions — exhale DS" noindex>
+<BaseLayout title="AI glossary, deux directions — exhale DS" noindex>
   <Section as="header" rhythm="none">
     <MonoLabel>DS · Série · AI glossary</MonoLabel>
   </Section>
   <Section>
-    <SectionHead title="AI glossary" meta="[ Trois directions ]" titleAs="h1" />
+    <SectionHead title="AI glossary" meta="[ Deux directions ]" titleAs="h1" />
     <Lede>
-      La page d’accueil de la série, un lexique qui se consulte. Le même contenu dans les trois : « compound effect » écrit, six termes de remplissage en lien « à venir ».
+      La page d’accueil de la série, un lexique qui se consulte. Le même contenu dans les deux : « compound effect » écrit, six termes de remplissage en lien « à venir ».
     </Lede>
   </Section>
   <Section>
-    <Grid cols={3}>
+    <Grid cols={2}>
       {DIRECTIONS.map(d => (
         <CollCard tag={d.tag} title={d.title} description={d.description} footer="Ouvrir" href={d.href} />
       ))}

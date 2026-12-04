@@ -4,43 +4,80 @@ import type { Summit } from './contours'
  * DS study (dev only), AI glossary page, direction « La carte »: the vocabulary surveyed as a
  * terrain. The topo that sits faint behind every page of the blog comes forward and becomes
  * the matter: one summit per term, a dotted trail where two terms answer each other (the
- * cross-references), and a gazetteer under the sheet, the map's own index, with grid refs.
+ * cross-references), and a gazetteer under the sheet, in the order the posts come out.
  *
- * The written term is the high summit, a filled triangle and its name in Anton; the terms to
- * come are open triangles, « à venir » words in mono. Two sheets: landscape from 761px,
- * portrait below, each with its own placement so the names never pile up. Contours are
- * computed at build time (`contours.ts`); the only script lights a place from its row.
+ * A word's place follows a rule, see `layout()`: column = family, row = rank in it. The
+ * written term is the high summit, a filled triangle and its name in Anton, the only accent
+ * on the sheet; the terms to come are open triangles, « à venir » words stepped back in mono.
+ * Two sheets: landscape from 761px, portrait below. Contours are computed at build time
+ * (`contours.ts`); the only script lights a place from its row.
  */
 import ComingSoon from '../../article/ComingSoon.astro'
 import Plate from '../../print/Plate.astro'
 import { contours, trail } from './contours'
-import { bySlug, TERMS } from './terms'
+import { BY_ISSUE, bySlug, FAMILIES, TERMS } from './terms'
 
 type Sheet = 'land' | 'port'
-const SIZE: Record<Sheet, { w: number, h: number }> = {
-  land: { w: 1200, h: 620 },
-  port: { w: 600, h: 860 },
-}
-const COLS = 'ABCDEF'
-const ROWS = 4
 
-// [u, v, side of the name] per sheet; height and spread are the same on both. On the
-// portrait sheet each name has its own band of height: a name there is half the sheet wide.
-type Spot = [number, number, 'left' | 'right']
-const PLACES: Record<string, { land: Spot, port: Spot, a: number, s: number }> = {
-  'compound-effect': { land: [0.3, 0.46, 'right'], port: [0.22, 0.21, 'right'], a: 1, s: 0.1 },
-  'slop': { land: [0.12, 0.76, 'right'], port: [0.12, 0.38, 'right'], a: 0.42, s: 0.09 },
-  'review-bottleneck': { land: [0.5, 0.74, 'right'], port: [0.86, 0.5, 'left'], a: 0.5, s: 0.09 },
-  'taste': { land: [0.47, 0.18, 'right'], port: [0.78, 0.08, 'left'], a: 0.36, s: 0.07 },
-  'context-engineering': { land: [0.66, 0.3, 'right'], port: [0.14, 0.64, 'right'], a: 0.55, s: 0.11 },
-  'harness': { land: [0.77, 0.6, 'left'], port: [0.8, 0.78, 'left'], a: 0.62, s: 0.12 },
-  'everything-is-a-loop': { land: [0.9, 0.24, 'left'], port: [0.42, 0.86, 'right'], a: 0.45, s: 0.08 },
+/*
+ * The rule that places a word (no hand placement, so the sheet holds at twenty words):
+ * its column is its family (`FAMILIES`), its row is its rank in that family, in the order the
+ * posts come out. One word per cell, so two names never meet. A written word is a high
+ * summit, a word to come a low one. The sheet grows downwards, one row at a time, as the
+ * series grows. Landscape: the four families side by side. Portrait: two by two.
+ */
+const W = { land: 1200, port: 600 }
+const ROW_H = { land: 190, port: 190 }
+const MIN_ROWS = 3
+
+function seeded(slug: string, k: number): number {
+  let h = 2166136261
+  for (const c of `${slug}:${k}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619)
+  return ((h >>> 0) % 1000) / 1000
+}
+
+function rankIn(slug: string): number {
+  const t = bySlug(slug)
+  return BY_ISSUE.filter(x => x.family === t.family).findIndex(x => x.slug === slug)
+}
+const famIndex = (slug: string): number => FAMILIES.findIndex(f => f.key === bySlug(slug).family)
+const famSize = (i: number): number => BY_ISSUE.filter(x => x.family === FAMILIES[i].key).length
+
+interface Region { label: string, u: number, v: number, w: number }
+
+function layout(kind: Sheet) {
+  const cols = kind === 'land' ? FAMILIES.length : 2
+  // the portrait sheet stacks the families in bands of two
+  const bands = kind === 'land' ? [FAMILIES.map((_, i) => i)] : [[0, 1], [2, 3]]
+  const bandRows = bands.map(b => Math.max(kind === 'land' ? MIN_ROWS : 1, ...b.map(famSize)) + (kind === 'port' ? 0.5 : 0))
+  const rows = bandRows.reduce((a, b) => a + b, 0) + (kind === 'land' ? 0.5 : 0)
+  const w = W[kind]
+  const h = Math.round(rows * ROW_H[kind])
+  const top = (band: number): number => bandRows.slice(0, band).reduce((a, b) => a + b, 0) + 0.5
+  const cell = (slug: string): { col: number, row: number } => {
+    const f = famIndex(slug)
+    const band = bands.findIndex(b => b.includes(f))
+    return { col: bands[band].indexOf(f), row: top(band) + rankIn(slug) }
+  }
+  const spot = (slug: string): [number, number] => {
+    const { col, row } = cell(slug)
+    // the mark sits near the left of its cell, nudged a little so the terrain is not a grid
+    return [(col + 0.1 + 0.08 * seeded(slug, 1)) / cols, (row + 0.4 + 0.2 * seeded(slug, 2)) * ROW_H[kind] / h]
+  }
+  const regions: Region[] = FAMILIES.map((f, i) => {
+    const band = bands.findIndex(b => b.includes(i))
+    return { label: f.label, u: (bands[band].indexOf(i) + 0.06) / cols, v: (top(band) - 0.42) * ROW_H[kind] / h, w: 1 / cols }
+  })
+  return { w, h, cols, spot, regions, bandTops: bands.map((_, i) => top(i) - 0.5).map(r => r * ROW_H[kind] / h) }
 }
 
 function sheet(kind: Sheet) {
-  const { w, h } = SIZE[kind]
-  const summits: Summit[] = TERMS.map(t => ({ slug: t.slug, u: PLACES[t.slug][kind][0], v: PLACES[t.slug][kind][1], a: PLACES[t.slug].a, s: PLACES[t.slug].s }))
-  const lines = contours(summits, { w, h, cell: 8, levels: 18, seed: kind === 'land' ? 7 : 3 })
+  const L = layout(kind)
+  const summits: Summit[] = TERMS.map((t) => {
+    const [u, v] = L.spot(t.slug)
+    return { slug: t.slug, u, v, a: t.written ? 1 : 0.42 + 0.2 * seeded(t.slug, 3), s: (t.written ? 0.11 : 0.08) * (kind === 'land' ? 1 : 1.1) }
+  })
+  const lines = contours(summits, { w: L.w, h: L.h, cell: 8, levels: 18, seed: kind === 'land' ? 7 : 3 })
   const seen = new Set<string>()
   const trails: string[] = []
   for (const t of TERMS) {
@@ -49,19 +86,15 @@ function sheet(kind: Sheet) {
       if (seen.has(key))
         continue
       seen.add(key)
-      trails.push(trail(summits.find(p => p.slug === t.slug)!, summits.find(p => p.slug === s)!, w, h))
+      trails.push(trail(summits.find(p => p.slug === t.slug)!, summits.find(p => p.slug === s)!, L.w, L.h))
     }
   }
-  return { w, h, summits, lines, trails }
+  return { ...L, summits, lines, trails }
 }
 
 const sheets = { land: sheet('land'), port: sheet('port') }
 
-function gridRef(slug: string): string {
-  const [u, v] = PLACES[slug].land
-  return `${COLS[Math.min(COLS.length - 1, Math.floor(u * COLS.length))]}${Math.min(ROWS, Math.floor(v * ROWS) + 1)}`
-}
-const gazetteer = [...TERMS].sort((a, b) => gridRef(a.slug).localeCompare(gridRef(b.slug)))
+const pad = (n: number): string => String(n).padStart(2, '0')
 const written = TERMS.filter(t => t.written).length
 ---
 
@@ -69,7 +102,7 @@ const written = TERMS.filter(t => t.written).length
   <header class="head">
     <p class="meta">Sheet 01 · {TERMS.length} summits · {written} surveyed</p>
     <h1 class="title">AI glossary</h1>
-    <p class="lede" lang="fr">Les mots que je répète à tout le monde sur le travail avec l’IA, relevés comme un terrain&#8239;: un sommet par mot, un sentier quand deux mots se répondent.</p>
+    <p class="lede" lang="fr">Les mots que je répète à tout le monde sur le travail avec l’IA, relevés comme un terrain&#8239;: un sommet par mot, rangé dans sa famille, et un sentier quand deux mots se répondent.</p>
   </header>
 
   {(['land', 'port'] as const).map((kind) => {
@@ -77,61 +110,59 @@ const written = TERMS.filter(t => t.written).length
     return (
       <div class="sheet" data-sheet={kind}>
         <Plate grid={false} tag="Sheet 01 · AI glossary">
-          <div class="terrain" style={`aspect-ratio: ${s.w} / ${s.h}`}>
+          <div class="terrain" style={`aspect-ratio: ${s.w} / ${s.h}; --cell-w: ${100 / s.cols}%`}>
             <svg viewBox={`0 0 ${s.w} ${s.h}`} preserveAspectRatio="none" aria-hidden="true">
-              {Array.from({ length: COLS.length - 1 }, (_, i) => <line class="grid" x1={(s.w / COLS.length) * (i + 1)} y1="0" x2={(s.w / COLS.length) * (i + 1)} y2={s.h} />)}
-              {Array.from({ length: ROWS - 1 }, (_, i) => <line class="grid" x1="0" y1={(s.h / ROWS) * (i + 1)} x2={s.w} y2={(s.h / ROWS) * (i + 1)} />)}
+              {Array.from({ length: s.cols - 1 }, (_, i) => <line class="grid" x1={(s.w / s.cols) * (i + 1)} y1="0" x2={(s.w / s.cols) * (i + 1)} y2={s.h} />)}
+              {s.bandTops.slice(1).map(v => <line class="grid" x1="0" y1={v * s.h} x2={s.w} y2={v * s.h} />)}
               {s.lines.map(l => <path class="iso" data-index={l.index ? 'on' : 'off'} d={l.d} />)}
               {s.trails.map(d => <path class="trail" d={d} />)}
             </svg>
-            {kind === 'land' && COLS.split('').map((c, i) => <span class="tick" data-axis="x" style={`left: ${((i + 0.5) / COLS.length) * 100}%`} aria-hidden="true">{c}</span>)}
-            {kind === 'land' && Array.from({ length: ROWS }, (_, i) => <span class="tick" data-axis="y" style={`top: ${((i + 0.5) / ROWS) * 100}%`} aria-hidden="true">{i + 1}</span>)}
+            {s.regions.map(r => <span class="region" style={`left: ${r.u * 100}%; top: ${r.v * 100}%`} aria-hidden="true">{r.label}</span>)}
             {TERMS.map((t) => {
-              const [u, v, side] = PLACES[t.slug][kind]
+              const [u, v] = s.spot(t.slug)
               return (
                 <div
                   class="place"
                   data-slug={t.slug}
                   data-written={t.written ? 'on' : 'off'}
-                  data-side={side}
                   style={`left: ${u * 100}%; top: ${v * 100}%`}
                   lang="en"
                 >
                   <span class="mark" aria-hidden="true">{t.written ? '▲' : '△'}</span>
                   <span class="name">
                     {t.written ? <a href="#">{t.term}</a> : <ComingSoon>{t.term}</ComingSoon>}
-                    {t.filler && <span class="dag">†</span>}
+                    {t.filler && <span class="dag">&nbsp;†</span>}
                   </span>
                 </div>
               )
             })}
-            <p class="legend" aria-hidden="true"><span>▲ written</span><span>△ to come</span><span class="leg-trail">see also</span></p>
           </div>
         </Plate>
       </div>
     )
   })}
+  <p class="legend" aria-hidden="true"><span>▲ written</span><span>△ to come</span><span class="leg-trail">see also</span><span class="leg-rule">column: the word’s family · row: its rank in it</span></p>
 
-  <section class="gaz" aria-labelledby="gaz-title" lang="fr">
+  <section class="gaz" aria-labelledby="gaz-title">
     <h2 id="gaz-title" class="gaz-title">Gazetteer</h2>
     <ol class="rows">
-      {gazetteer.map(t => (
+      {BY_ISSUE.map((t, i) => (
         <li class="row" data-slug={t.slug} data-written={t.written ? 'on' : 'off'}>
-          <span class="ref">{gridRef(t.slug)}</span>
+          <span class="ref">{pad(i + 1)}</span>
           <span class="row-term" lang="en">
             {t.written ? <a href="#">{t.term}</a> : <ComingSoon>{t.term}</ComingSoon>}
             {t.filler && <span class="dag">†</span>}
           </span>
-          <span class="row-gloss">
+          <span class="row-gloss" lang="fr">
             {t.gloss}
             {t.example && <> <i>« {t.example} »</i></>}
-            <span class="row-see">→ {t.see.map(s => bySlug(s).term).join(', ')}</span>
+            <span class="row-see">→&nbsp;{t.see.map(s => bySlug(s).term).join(', ')}</span>
           </span>
           <span class="row-state">{t.written ? 'Read ↗' : 'To come'}</span>
         </li>
       ))}
     </ol>
-    <p class="note"><span class="dag">†</span> Terme de remplissage, pour la maquette : Pierrick ne l’a pas encore donné.</p>
+    <p class="note" lang="fr"><span class="dag">†</span> Terme de remplissage, pour la maquette : Pierrick ne l’a pas encore donné.</p>
   </section>
 </div>
 
@@ -224,61 +255,73 @@ const written = TERMS.filter(t => t.written).length
     vector-effect: non-scaling-stroke;
   }
 
-  .tick {
+  /* a region: the family's name, set in italic as a map names its lands */
+  .region {
     position: absolute;
-    font-family: var(--mono);
-    font-size: var(--fs-micro);
+    z-index: 1;
+    padding: 0 6px;
+    background: var(--paper);
+    transform: translateX(-6px);
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: var(--fs-body-sm);
     color: var(--ink-3);
+    white-space: nowrap;
   }
-  .tick[data-axis='x'] { bottom: calc(-1 * var(--cell) + 6px); transform: translateX(-50%); }
-  .tick[data-axis='y'] { left: calc(-1 * var(--cell) + 8px); transform: translateY(-50%); }
 
-  /* a place: its mark on the summit, its name beside it */
+  /* a place: its mark on the summit, its name beside it, on a slip of paper that hides the
+     contours under it; it never leaves its cell */
   .place {
     position: absolute;
     z-index: 1;
     display: flex;
-    align-items: center;
+    align-items: baseline;
     gap: var(--space-optical-6);
-    transform: translate(-0.5em, -50%);
-    white-space: nowrap;
-  }
-  .place[data-side='left'] {
-    flex-direction: row-reverse;
-    transform: translate(calc(-100% + 0.5em), -50%);
+    max-width: calc(var(--cell-w) * 0.84);
+    padding: 2px 6px 2px 4px;
+    background: var(--paper);
+    transform: translate(-10px, -50%);
+    transition: background var(--dur-base), outline-color var(--dur-base);
+    outline: 1px solid transparent;
   }
   .mark {
-    font-size: 13px;
+    flex: none;
+    font-size: 12px;
     line-height: 1;
-    color: var(--ink-2);
+    color: var(--ink-3);
   }
-  .place[data-written='on'] .mark { color: var(--accent); font-size: 18px; }
+  .place[data-written='on'] .mark { color: var(--accent); font-size: 16px; }
 
   .name {
-    padding: 1px 4px;
-    background: var(--paper);
     font-family: var(--mono);
     font-size: var(--fs-label);
+    line-height: 1.35;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: var(--ink-2);
-    transition: background var(--dur-base);
+    color: var(--ink-3);
   }
   .place[data-written='on'] .name {
-    padding: 2px 6px 0;
     font-family: var(--display);
-    font-size: clamp(22px, 2.6vw, 36px);
+    font-size: clamp(20px, 2.1vw, 30px);
     letter-spacing: 0.01em;
-    line-height: 1;
+    line-height: 1.05;
   }
-  .place[data-written='on'] a {
-    color: var(--ink);
+  /* the one live link carries the accent; the words to come step back, ink-3 on a faint dotted rule */
+  .place[data-written='on'] a,
+  .row[data-written='on'] .row-term a {
+    color: var(--accent-text);
     text-decoration: underline;
     text-decoration-thickness: 2px;
     text-underline-offset: 3px;
     text-decoration-color: var(--accent);
   }
-  .place[data-hot] .name { background: var(--paper-2); outline: 1px solid var(--ink-2); }
+  .place :global(.word),
+  .row-term :global(.word) {
+    color: var(--ink-3);
+    text-decoration-thickness: 1px;
+    text-decoration-color: var(--line-strong);
+  }
+  .place[data-hot] { background: var(--paper-2); outline-color: var(--ink-2); }
 
   .dag {
     margin-left: 2px;
@@ -288,22 +331,17 @@ const written = TERMS.filter(t => t.written).length
   }
 
   .legend {
-    position: absolute;
-    left: 0;
-    bottom: 0;
-    z-index: 1;
     display: flex;
-    gap: var(--space-m);
-    margin: 0;
-    padding: var(--space-xs) var(--space-s);
-    border: 1px solid var(--line);
-    background: var(--paper);
+    flex-wrap: wrap;
+    gap: var(--space-xs) var(--space-l);
+    margin: var(--space-m) 0 0;
     font-family: var(--mono);
     font-size: var(--fs-micro);
     letter-spacing: var(--tr-micro);
     text-transform: uppercase;
     color: var(--ink-3);
   }
+  .leg-rule { margin-left: auto; text-transform: none; letter-spacing: 0; font-family: var(--serif); font-style: italic; font-size: var(--fs-body-xs); }
   .leg-trail::before {
     content: '· · · ';
     color: var(--ink-2);
@@ -375,7 +413,7 @@ const written = TERMS.filter(t => t.written).length
   }
 
   @media (max-width: 760px) {
-    .legend { gap: var(--space-xs); padding: var(--space-2xs) var(--space-xs); }
+    .leg-rule { margin-left: 0; }
     .row {
       grid-template-columns: 3ch 1fr;
       gap: var(--space-2xs) var(--space-s);
