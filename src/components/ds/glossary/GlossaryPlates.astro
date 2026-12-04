@@ -1,0 +1,383 @@
+---
+/**
+ * DS study (dev only), AI glossary page, direction « Les planches »: one plate per term,
+ * like the plates of a natural history book. Each term has its emblem, a figure drawn in
+ * the trame (Bayer 4×4, the page ink): a pile that grows for compound effect, nested frames
+ * for context engineering, a loop, a neck, a spill, one dense square for taste.
+ *
+ * The printing IS the status: a written term's plate is printed in full; a term to come is
+ * still in press, its trame at a third of its level. Hovering a plate in press runs the
+ * press: the trame boils up, then falls back. Reduced motion: still plates, no boil.
+ *
+ * The tiles are D2 (bare at rest, corner crosses + ink border + paper-2 on hover).
+ */
+import ComingSoon from '../../article/ComingSoon.astro'
+import { BY_ISSUE, ROMAN } from './terms'
+
+const printed = BY_ISSUE.filter(t => t.written).length
+---
+
+<div class="plates">
+  <header class="head">
+    <h1 class="title">AI glossary</h1>
+    <div class="head-side">
+      <p class="lede" lang="fr">Les mots que je répète à tout le monde sur le travail avec l’IA. Une planche par mot ; celles qui ne sont pas encore imprimées attendent leur billet.</p>
+      <p class="meta">Plates I–{ROMAN[BY_ISSUE.length - 1]} · {printed} printed · {BY_ISSUE.length - printed} in press</p>
+    </div>
+  </header>
+
+  <ol class="grid">
+    {BY_ISSUE.map((t, i) => (
+      <li class="tile" data-state={t.written ? 'printed' : 'press'} data-size={i === 0 ? 'wide' : 'one'}>
+        <canvas class="emblem" data-emblem={t.slug} aria-hidden="true"></canvas>
+        <div class="cap">
+          <span class="pl">Pl. {ROMAN[i]}{t.filler && <span class="dag" title="Terme de remplissage"> †</span>}</span>
+          <span class="state">{t.written ? 'Printed' : 'In press'}</span>
+        </div>
+        <h2 class="term" lang="en">
+          {t.written ? <a class="cover-link" href="#">{t.term}</a> : <ComingSoon>{t.term}</ComingSoon>}
+        </h2>
+        <p class="gloss" lang="fr">{t.gloss}{t.example && <> <i>« {t.example} »</i></>}</p>
+        {t.written && <span class="read" aria-hidden="true">Read · 3 min ↗</span>}
+      </li>
+    ))}
+  </ol>
+
+  <p class="note" lang="fr"><span class="dag">†</span> Terme de remplissage, pour la maquette : Pierrick ne l’a pas encore donné.</p>
+</div>
+
+<script>
+import { BAYER4, still } from '../../../lib/trame'
+
+/** emblem fields: (u, v) in [0, 1], v going down, aspect = w / h → ink level in [0, 1] */
+type Field = (u: number, v: number, aspect: number) => number
+
+function hash(x: number, y: number): number {
+  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453
+  return s - Math.floor(s)
+}
+const smooth = (t: number): number => t * t * (3 - 2 * t)
+function vnoise(x: number, y: number): number {
+  const xi = Math.floor(x)
+  const yi = Math.floor(y)
+  const xf = smooth(x - xi)
+  const yf = smooth(y - yi)
+  const a = hash(xi, yi)
+  const b = hash(xi + 1, yi)
+  const c = hash(xi, yi + 1)
+  const d = hash(xi + 1, yi + 1)
+  return a + (b - a) * xf + (c - a) * yf + (a - b - c + d) * xf * yf
+}
+const clamp = (x: number): number => Math.max(0, Math.min(1, x))
+const band = (x: number, w: number): number => clamp(1 - Math.abs(x) / w)
+
+const FIELDS: Record<string, Field> = {
+  // a pile that grows faster than it is fed: strata, thin on the left, a heap on the right
+  'compound-effect': (u, v) => {
+    const k = 4.2
+    const h = 0.03 + 0.86 * (Math.exp(k * u) - 1) / (Math.exp(k) - 1)
+    const y = 1 - v
+    if (y > h)
+      return 0
+    const strata = 0.5 + 0.5 * Math.sin((y / Math.max(h, 0.05)) * 26)
+    return clamp(0.42 + 0.38 * (y / h) + 0.22 * strata)
+  },
+  // nested frames closing on one point: what the model reads
+  'context-engineering': (u, v, a) => {
+    const x = (u - 0.5) * a
+    const y = v - 0.5
+    const d = Math.max(Math.abs(x) / a * 2, Math.abs(y) * 2)
+    const rings = 0.5 + 0.5 * Math.cos(d * Math.PI * 2 * 5.5)
+    return clamp(rings * (1.05 - d) + band(d, 0.06) * 0.9)
+  },
+  // a ring whose ink fades round it: a loop, its head dense, its tail thin
+  'everything-is-a-loop': (u, v, a) => {
+    const x = (u - 0.5) * a
+    const y = v - 0.5
+    const r = Math.hypot(x, y)
+    const t = (Math.atan2(y, x) + Math.PI) / (Math.PI * 2)
+    return clamp(band(r - 0.3, 0.09) * (0.15 + 0.9 * t)) + band(r, 0.035)
+  },
+  // the model held by straps: a disc, two straps, a frame
+  'harness': (u, v, a) => {
+    const x = (u - 0.5) * a
+    const y = v - 0.5
+    const r = Math.hypot(x, y)
+    const disc = r < 0.17 ? 0.85 : 0
+    const straps = Math.max(band(x, 0.025), band(y, 0.025), band(x - y, 0.02) * 0.6) * (r > 0.19 ? 0.75 : 0)
+    const frame = Math.max(band(Math.abs(x) - 0.4, 0.02), band(Math.abs(y) - 0.4, 0.02)) * (Math.abs(x) < 0.42 && Math.abs(y) < 0.42 ? 1 : 0)
+    return clamp(Math.max(disc, straps, frame))
+  },
+  // a neck: a crowd above, a trickle below
+  'review-bottleneck': (u, v, a) => {
+    const x = (u - 0.5) * a
+    const y = v - 0.5
+    const w = 0.035 + 0.75 * Math.abs(y) ** 1.6
+    if (Math.abs(x) > w)
+      return 0
+    return y < 0 ? 0.55 + 0.4 * (-y * 2) : 0.18 + 0.1 * vnoise(u * 30, v * 30)
+  },
+  // a spill: what runs everywhere and looks finished
+  'slop': (u, v) => {
+    const n = vnoise(u * 4, v * 3) * 0.6 + vnoise(u * 9, v * 7) * 0.3 + vnoise(u * 22, v * 18) * 0.1
+    const drip = 0.25 * v + 0.15 * Math.max(0, Math.sin(u * 23)) * v
+    const level = n + drip
+    return level > 0.62 ? clamp(0.35 + (level - 0.62) * 1.6) : 0
+  },
+  // a sparse field, and one square that is right
+  'taste': (u, v, a) => {
+    const x = u * a
+    const sq = Math.abs(x - 0.62 * a) < 0.09 && Math.abs(v - 0.38) < 0.09
+    return sq ? 1 : 0.16
+  },
+}
+
+const CELL = 3 // px per dot on screen
+const PRESS = 0.34 // a plate in press: a third of its trame
+const ink = (): string => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#3d491d'
+
+function draw(canvas: HTMLCanvasElement, level: number, jitter: number): void {
+  const field = FIELDS[canvas.dataset.emblem ?? '']
+  if (!field)
+    return
+  const W = Math.max(1, Math.round(canvas.clientWidth / CELL))
+  const H = Math.max(1, Math.round(canvas.clientHeight / CELL))
+  canvas.width = W
+  canvas.height = H
+  const g = canvas.getContext('2d')!
+  const img = g.createImageData(W, H)
+  const hex = ink().replace('#', '')
+  const rgb = [0, 2, 4].map(i => Number.parseInt(hex.slice(i, i + 2), 16))
+  const aspect = W / H
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const f = field((x + 0.5) / W, (y + 0.5) / H, aspect) * level
+      const th = (BAYER4[(y % 4) * 4 + (x % 4)] + 0.5) / 16 + (Math.random() - 0.5) * jitter
+      if (th < f) {
+        const o = (y * W + x) * 4
+        img.data[o] = rgb[0]
+        img.data[o + 1] = rgb[1]
+        img.data[o + 2] = rgb[2]
+        img.data[o + 3] = 255
+      }
+    }
+  }
+  g.putImageData(img, 0, 0)
+}
+
+const tiles = [...document.querySelectorAll<HTMLElement>('.plates .tile')]
+const restOf = (tile: HTMLElement): number => (tile.dataset.state === 'printed' ? 1 : PRESS)
+const paint = (): void => tiles.forEach(t => draw(t.querySelector('canvas')!, restOf(t), 0))
+paint()
+new ResizeObserver(paint).observe(document.querySelector('.plates .grid')!)
+
+// hover runs the press: the level climbs to full while the trame boils, then falls back
+for (const tile of tiles) {
+  const canvas = tile.querySelector('canvas')!
+  let raf = 0
+  let level = restOf(tile)
+  let last = 0
+  const run = (target: number): void => {
+    cancelAnimationFrame(raf)
+    if (still()) {
+      draw(canvas, restOf(tile), 0)
+      return
+    }
+    const tick = (now: number): void => {
+      level += (target - level) * 0.08
+      if (now - last > 100) { // the boil: 10 steps a second, as the house trame
+        last = now
+        draw(canvas, level, 0.12)
+      }
+      if (Math.abs(target - level) > 0.01 || target !== restOf(tile))
+        raf = requestAnimationFrame(tick)
+      else
+        draw(canvas, restOf(tile), 0)
+    }
+    raf = requestAnimationFrame(tick)
+  }
+  tile.addEventListener('mouseenter', () => run(1))
+  tile.addEventListener('mouseleave', () => run(restOf(tile)))
+}
+</script>
+
+<style>
+  /* ---- head: the title on the left, the lede and the count on the right ---- */
+  .head {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--space-xl) var(--space-3xl);
+    align-items: end;
+    margin-top: var(--space-3xl);
+    padding-bottom: var(--space-xl);
+    border-bottom: 1px solid var(--ink);
+  }
+  .title {
+    margin: 0;
+    font-family: var(--display);
+    font-weight: var(--w-regular);
+    font-size: clamp(64px, 10vw, 152px); /* TODO token: the series title */
+    line-height: 0.82;
+    letter-spacing: var(--tr-hero);
+    text-transform: uppercase;
+  }
+  .lede {
+    max-width: 36ch;
+    margin: 0;
+    font-family: var(--serif);
+    font-size: var(--fs-lead-intro);
+    line-height: var(--lh-lead);
+    color: var(--ink-2);
+  }
+  .meta {
+    margin: var(--space-sm) 0 0;
+    font-family: var(--mono);
+    font-size: var(--fs-label);
+    letter-spacing: var(--tr-label);
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+
+  /* ---- the plates ---- */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--space-xl);
+    margin: var(--space-3xl) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tile[data-size='wide'] { grid-column: span 2; }
+
+  .tile {
+    --cx-len: var(--cross-size);
+    --cx-w: var(--cross-weight);
+    --cx-out: var(--cross-out);
+    --cx-mid: calc((var(--cx-len) - var(--cx-w)) / 2);
+    --cx-bar: linear-gradient(var(--ink-2) 0 0);
+
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-s);
+    padding: var(--space-l); /* TODO token: tile padding, as CollCard */
+    border: 1px solid var(--line);
+    background: var(--paper);
+    transition: background var(--dur-slow) ease, border-color var(--dur-slow) ease;
+  }
+  .tile::before,
+  .tile::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--cx-out));
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--dur-fast) ease;
+    background-repeat: no-repeat;
+    background-image: var(--cx-bar), var(--cx-bar), var(--cx-bar), var(--cx-bar);
+  }
+  .tile::before {
+    background-size: var(--cx-w) var(--cx-len);
+    background-position: left var(--cx-mid) top 0, right var(--cx-mid) top 0, left var(--cx-mid) bottom 0, right var(--cx-mid) bottom 0;
+  }
+  .tile::after {
+    background-size: var(--cx-len) var(--cx-w);
+    background-position: left 0 top var(--cx-mid), right 0 top var(--cx-mid), left 0 bottom var(--cx-mid), right 0 bottom var(--cx-mid);
+  }
+  .tile:hover,
+  .tile:focus-within {
+    background: var(--paper-2);
+    border-color: var(--ink-2);
+  }
+  .tile:hover::before,
+  .tile:hover::after,
+  .tile:focus-within::before,
+  .tile:focus-within::after {
+    opacity: 1;
+  }
+
+  .emblem {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    image-rendering: pixelated;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  /* the wide plate takes the row's height, set by its square neighbours */
+  .tile[data-size='wide'] .emblem { aspect-ratio: auto; height: 0; flex: 1 1 auto; }
+
+  .cap {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: var(--fs-tag);
+    letter-spacing: var(--tr-tag);
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .tile[data-state='printed'] .state { color: var(--accent-text); }
+  .dag { font-family: var(--serif); letter-spacing: 0; }
+
+  .term {
+    margin: 0;
+    font-family: var(--display);
+    font-weight: var(--w-regular);
+    font-size: clamp(24px, 2.2vw, 30px);
+    line-height: 1.14; /* room for the dotted underline of a coming-soon word over two lines */
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+  }
+  .tile[data-size='wide'] .term { font-size: clamp(32px, 3.6vw, 52px); }
+
+  /* the written plate: the whole tile is its link */
+  .cover-link {
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .cover-link::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+  .cover-link:focus-visible { outline: none; }
+
+  .gloss {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: var(--fs-body-sm);
+    line-height: var(--lh-body-tight);
+    color: var(--ink-2);
+  }
+  .tile[data-size='wide'] .gloss { font-size: var(--fs-body); max-width: 44ch; }
+
+  .read {
+    font-family: var(--mono);
+    font-size: var(--fs-data);
+    letter-spacing: var(--tr-data);
+    text-transform: uppercase;
+    color: var(--accent-text);
+  }
+
+  .note {
+    margin: var(--space-2xl) 0 0;
+    font-family: var(--serif);
+    font-size: var(--fs-body-sm);
+    color: var(--ink-3);
+  }
+
+  @media (max-width: 1000px) {
+    .grid { grid-template-columns: repeat(2, 1fr); }
+    /* the wide plate has its row to itself: it keeps its own ratio */
+    .tile[data-size='wide'] .emblem { aspect-ratio: 2; height: auto; flex: none; }
+  }
+  @media (max-width: 760px) {
+    .head { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) {
+    .grid { gap: var(--space-s); }
+    .tile { padding: var(--space-s); gap: var(--space-xs); }
+    .term { font-size: 20px; }
+    .gloss { font-size: var(--fs-body-xs); }
+  }
+</style>

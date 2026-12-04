@@ -1,0 +1,386 @@
+---
+import type { Summit } from './contours'
+/**
+ * DS study (dev only), AI glossary page, direction « La carte »: the vocabulary surveyed as a
+ * terrain. The topo that sits faint behind every page of the blog comes forward and becomes
+ * the matter: one summit per term, a dotted trail where two terms answer each other (the
+ * cross-references), and a gazetteer under the sheet, the map's own index, with grid refs.
+ *
+ * The written term is the high summit, a filled triangle and its name in Anton; the terms to
+ * come are open triangles, « à venir » words in mono. Two sheets: landscape from 761px,
+ * portrait below, each with its own placement so the names never pile up. Contours are
+ * computed at build time (`contours.ts`); the only script lights a place from its row.
+ */
+import ComingSoon from '../../article/ComingSoon.astro'
+import Plate from '../../print/Plate.astro'
+import { contours, trail } from './contours'
+import { bySlug, TERMS } from './terms'
+
+type Sheet = 'land' | 'port'
+const SIZE: Record<Sheet, { w: number, h: number }> = {
+  land: { w: 1200, h: 620 },
+  port: { w: 600, h: 860 },
+}
+const COLS = 'ABCDEF'
+const ROWS = 4
+
+// [u, v, side of the name] per sheet; height and spread are the same on both. On the
+// portrait sheet each name has its own band of height: a name there is half the sheet wide.
+type Spot = [number, number, 'left' | 'right']
+const PLACES: Record<string, { land: Spot, port: Spot, a: number, s: number }> = {
+  'compound-effect': { land: [0.3, 0.46, 'right'], port: [0.22, 0.21, 'right'], a: 1, s: 0.1 },
+  'slop': { land: [0.12, 0.76, 'right'], port: [0.12, 0.38, 'right'], a: 0.42, s: 0.09 },
+  'review-bottleneck': { land: [0.5, 0.74, 'right'], port: [0.86, 0.5, 'left'], a: 0.5, s: 0.09 },
+  'taste': { land: [0.47, 0.18, 'right'], port: [0.78, 0.08, 'left'], a: 0.36, s: 0.07 },
+  'context-engineering': { land: [0.66, 0.3, 'right'], port: [0.14, 0.64, 'right'], a: 0.55, s: 0.11 },
+  'harness': { land: [0.77, 0.6, 'left'], port: [0.8, 0.78, 'left'], a: 0.62, s: 0.12 },
+  'everything-is-a-loop': { land: [0.9, 0.24, 'left'], port: [0.42, 0.86, 'right'], a: 0.45, s: 0.08 },
+}
+
+function sheet(kind: Sheet) {
+  const { w, h } = SIZE[kind]
+  const summits: Summit[] = TERMS.map(t => ({ slug: t.slug, u: PLACES[t.slug][kind][0], v: PLACES[t.slug][kind][1], a: PLACES[t.slug].a, s: PLACES[t.slug].s }))
+  const lines = contours(summits, { w, h, cell: 8, levels: 18, seed: kind === 'land' ? 7 : 3 })
+  const seen = new Set<string>()
+  const trails: string[] = []
+  for (const t of TERMS) {
+    for (const s of t.see) {
+      const key = [t.slug, s].sort().join('|')
+      if (seen.has(key))
+        continue
+      seen.add(key)
+      trails.push(trail(summits.find(p => p.slug === t.slug)!, summits.find(p => p.slug === s)!, w, h))
+    }
+  }
+  return { w, h, summits, lines, trails }
+}
+
+const sheets = { land: sheet('land'), port: sheet('port') }
+
+function gridRef(slug: string): string {
+  const [u, v] = PLACES[slug].land
+  return `${COLS[Math.min(COLS.length - 1, Math.floor(u * COLS.length))]}${Math.min(ROWS, Math.floor(v * ROWS) + 1)}`
+}
+const gazetteer = [...TERMS].sort((a, b) => gridRef(a.slug).localeCompare(gridRef(b.slug)))
+const written = TERMS.filter(t => t.written).length
+---
+
+<div class="map-page">
+  <header class="head">
+    <p class="meta">Sheet 01 · {TERMS.length} summits · {written} surveyed</p>
+    <h1 class="title">AI glossary</h1>
+    <p class="lede" lang="fr">Les mots que je répète à tout le monde sur le travail avec l’IA, relevés comme un terrain&#8239;: un sommet par mot, un sentier quand deux mots se répondent.</p>
+  </header>
+
+  {(['land', 'port'] as const).map((kind) => {
+    const s = sheets[kind]
+    return (
+      <div class="sheet" data-sheet={kind}>
+        <Plate grid={false} tag="Sheet 01 · AI glossary">
+          <div class="terrain" style={`aspect-ratio: ${s.w} / ${s.h}`}>
+            <svg viewBox={`0 0 ${s.w} ${s.h}`} preserveAspectRatio="none" aria-hidden="true">
+              {Array.from({ length: COLS.length - 1 }, (_, i) => <line class="grid" x1={(s.w / COLS.length) * (i + 1)} y1="0" x2={(s.w / COLS.length) * (i + 1)} y2={s.h} />)}
+              {Array.from({ length: ROWS - 1 }, (_, i) => <line class="grid" x1="0" y1={(s.h / ROWS) * (i + 1)} x2={s.w} y2={(s.h / ROWS) * (i + 1)} />)}
+              {s.lines.map(l => <path class="iso" data-index={l.index ? 'on' : 'off'} d={l.d} />)}
+              {s.trails.map(d => <path class="trail" d={d} />)}
+            </svg>
+            {kind === 'land' && COLS.split('').map((c, i) => <span class="tick" data-axis="x" style={`left: ${((i + 0.5) / COLS.length) * 100}%`} aria-hidden="true">{c}</span>)}
+            {kind === 'land' && Array.from({ length: ROWS }, (_, i) => <span class="tick" data-axis="y" style={`top: ${((i + 0.5) / ROWS) * 100}%`} aria-hidden="true">{i + 1}</span>)}
+            {TERMS.map((t) => {
+              const [u, v, side] = PLACES[t.slug][kind]
+              return (
+                <div
+                  class="place"
+                  data-slug={t.slug}
+                  data-written={t.written ? 'on' : 'off'}
+                  data-side={side}
+                  style={`left: ${u * 100}%; top: ${v * 100}%`}
+                  lang="en"
+                >
+                  <span class="mark" aria-hidden="true">{t.written ? '▲' : '△'}</span>
+                  <span class="name">
+                    {t.written ? <a href="#">{t.term}</a> : <ComingSoon>{t.term}</ComingSoon>}
+                    {t.filler && <span class="dag">†</span>}
+                  </span>
+                </div>
+              )
+            })}
+            <p class="legend" aria-hidden="true"><span>▲ written</span><span>△ to come</span><span class="leg-trail">see also</span></p>
+          </div>
+        </Plate>
+      </div>
+    )
+  })}
+
+  <section class="gaz" aria-labelledby="gaz-title" lang="fr">
+    <h2 id="gaz-title" class="gaz-title">Gazetteer</h2>
+    <ol class="rows">
+      {gazetteer.map(t => (
+        <li class="row" data-slug={t.slug} data-written={t.written ? 'on' : 'off'}>
+          <span class="ref">{gridRef(t.slug)}</span>
+          <span class="row-term" lang="en">
+            {t.written ? <a href="#">{t.term}</a> : <ComingSoon>{t.term}</ComingSoon>}
+            {t.filler && <span class="dag">†</span>}
+          </span>
+          <span class="row-gloss">
+            {t.gloss}
+            {t.example && <> <i>« {t.example} »</i></>}
+            <span class="row-see">→ {t.see.map(s => bySlug(s).term).join(', ')}</span>
+          </span>
+          <span class="row-state">{t.written ? 'Read ↗' : 'To come'}</span>
+        </li>
+      ))}
+    </ol>
+    <p class="note"><span class="dag">†</span> Terme de remplissage, pour la maquette : Pierrick ne l’a pas encore donné.</p>
+  </section>
+</div>
+
+<script>
+  // a row lights its place on the sheet
+  for (const row of document.querySelectorAll<HTMLElement>('.gaz .row')) {
+    const places = document.querySelectorAll<HTMLElement>(`.place[data-slug="${row.dataset.slug}"]`)
+    const on = (hot: boolean) => (): void => places.forEach(p => p.toggleAttribute('data-hot', hot))
+    row.addEventListener('mouseenter', on(true))
+    row.addEventListener('mouseleave', on(false))
+    row.addEventListener('focusin', on(true))
+    row.addEventListener('focusout', on(false))
+  }
+</script>
+
+<style>
+  /* ---- head ---- */
+  .head {
+    margin-top: var(--space-3xl);
+  }
+  .meta {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: var(--fs-label);
+    letter-spacing: var(--tr-label);
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .title {
+    margin: var(--space-s) 0 0;
+    font-family: var(--display);
+    font-weight: var(--w-regular);
+    font-size: clamp(64px, 12vw, 176px); /* TODO token: the series title */
+    line-height: 0.82;
+    letter-spacing: var(--tr-hero);
+    text-transform: uppercase;
+  }
+  .lede {
+    max-width: 40ch;
+    margin: var(--space-l) 0 0;
+    font-family: var(--serif);
+    font-size: var(--fs-lead-intro);
+    line-height: var(--lh-lead);
+    color: var(--ink-2);
+  }
+
+  /* ---- the sheet ---- */
+  .sheet {
+    margin: var(--space-3xl) var(--plate-overshoot) 0;
+  }
+  .sheet[data-sheet='port'] { display: none; }
+  @media (max-width: 760px) {
+    .sheet[data-sheet='land'] { display: none; }
+    .sheet[data-sheet='port'] { display: block; }
+  }
+
+  .terrain {
+    position: relative;
+    width: 100%;
+  }
+  svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .grid {
+    stroke: var(--line-soft);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+  .iso {
+    fill: none;
+    stroke: var(--accent);
+    stroke-opacity: 0.32;
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+  .iso[data-index='on'] {
+    stroke-opacity: 0.7;
+    stroke-width: 1.4;
+  }
+  .trail {
+    fill: none;
+    stroke: var(--ink-2);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-dasharray: 0.5 7;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .tick {
+    position: absolute;
+    font-family: var(--mono);
+    font-size: var(--fs-micro);
+    color: var(--ink-3);
+  }
+  .tick[data-axis='x'] { bottom: calc(-1 * var(--cell) + 6px); transform: translateX(-50%); }
+  .tick[data-axis='y'] { left: calc(-1 * var(--cell) + 8px); transform: translateY(-50%); }
+
+  /* a place: its mark on the summit, its name beside it */
+  .place {
+    position: absolute;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: var(--space-optical-6);
+    transform: translate(-0.5em, -50%);
+    white-space: nowrap;
+  }
+  .place[data-side='left'] {
+    flex-direction: row-reverse;
+    transform: translate(calc(-100% + 0.5em), -50%);
+  }
+  .mark {
+    font-size: 13px;
+    line-height: 1;
+    color: var(--ink-2);
+  }
+  .place[data-written='on'] .mark { color: var(--accent); font-size: 18px; }
+
+  .name {
+    padding: 1px 4px;
+    background: var(--paper);
+    font-family: var(--mono);
+    font-size: var(--fs-label);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+    transition: background var(--dur-base);
+  }
+  .place[data-written='on'] .name {
+    padding: 2px 6px 0;
+    font-family: var(--display);
+    font-size: clamp(22px, 2.6vw, 36px);
+    letter-spacing: 0.01em;
+    line-height: 1;
+  }
+  .place[data-written='on'] a {
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+    text-decoration-color: var(--accent);
+  }
+  .place[data-hot] .name { background: var(--paper-2); outline: 1px solid var(--ink-2); }
+
+  .dag {
+    margin-left: 2px;
+    font-family: var(--serif);
+    color: var(--ink-3);
+    text-transform: none;
+  }
+
+  .legend {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    z-index: 1;
+    display: flex;
+    gap: var(--space-m);
+    margin: 0;
+    padding: var(--space-xs) var(--space-s);
+    border: 1px solid var(--line);
+    background: var(--paper);
+    font-family: var(--mono);
+    font-size: var(--fs-micro);
+    letter-spacing: var(--tr-micro);
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .leg-trail::before {
+    content: '· · · ';
+    color: var(--ink-2);
+    letter-spacing: 0;
+  }
+
+  /* ---- the gazetteer ---- */
+  .gaz { margin-top: var(--rhythm-section); }
+  .gaz-title {
+    margin: 0 0 var(--space-ml);
+    font-family: var(--display);
+    font-weight: var(--w-regular);
+    font-size: var(--fs-shead);
+    line-height: var(--lh-shead);
+    text-transform: uppercase;
+  }
+  .rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--ink);
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 4ch minmax(14ch, 18rem) 1fr auto;
+    gap: var(--space-xl);
+    align-items: baseline;
+    padding: var(--space-m) 0;
+    border-bottom: 1px solid var(--line);
+    transition: background var(--dur-base);
+  }
+  .row:hover { background: var(--paper-2); }
+  .ref, .row-state {
+    font-family: var(--mono);
+    font-size: var(--fs-data);
+    letter-spacing: var(--tr-data);
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .row[data-written='on'] .row-state, .row[data-written='on'] .ref { color: var(--accent-text); }
+  .row-term {
+    font-family: var(--sans);
+    font-weight: var(--w-semibold);
+    font-size: var(--fs-title);
+    line-height: var(--lh-title);
+    letter-spacing: var(--tr-title);
+  }
+  .row-term a { color: var(--ink); text-decoration-color: var(--accent); text-underline-offset: 4px; }
+  .row-gloss {
+    font-family: var(--serif);
+    font-size: var(--fs-body-sm);
+    line-height: var(--lh-body-tight);
+    color: var(--ink-2);
+  }
+  .row-see {
+    display: block;
+    margin-top: var(--space-2xs);
+    font-family: var(--mono);
+    font-size: var(--fs-tag);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .note {
+    margin: var(--space-xl) 0 0;
+    font-family: var(--serif);
+    font-size: var(--fs-body-sm);
+    color: var(--ink-3);
+  }
+
+  @media (max-width: 760px) {
+    .legend { gap: var(--space-xs); padding: var(--space-2xs) var(--space-xs); }
+    .row {
+      grid-template-columns: 3ch 1fr;
+      gap: var(--space-2xs) var(--space-s);
+    }
+    .row-gloss { grid-column: 2; }
+    .row-state { grid-column: 2; }
+  }
+</style>

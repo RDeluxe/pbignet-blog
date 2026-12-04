@@ -1,0 +1,105 @@
+/**
+ * DS study (dev only): the content of the « AI glossary » series page, shared by its three
+ * directions (`/ds/ai-glossary-*`). Provisional: only `compound effect` is Pierrick's (his
+ * gloss, as dictated). The six others are filler taken from his notes, `filler: true`, with
+ * glosses written by an agent to fill the layout: they say so on the page.
+ */
+export interface GlossaryTerm {
+  slug: string
+  term: string
+  /** IPA, British */
+  ipa: string
+  /** part of speech, as a dictionary abbreviates it */
+  pos: 'n.' | 'phr.'
+  /** the sense, in French: the reader's text */
+  gloss: string
+  /** the example, in italics under the sense */
+  example?: string
+  /** a post exists: a live link; else the « à venir » link */
+  written: boolean
+  /** a stand-in, not a term Pierrick gave */
+  filler: boolean
+  /** cross-references, by slug */
+  see: string[]
+}
+
+export const TERMS: GlossaryTerm[] = [
+  {
+    slug: 'compound-effect',
+    term: 'Compound effect',
+    ipa: '/ˈkɒm.paʊnd ɪˈfekt/',
+    pos: 'n.',
+    gloss: 'Avec l’IA, chaque élément qu’on met dans le code influence le suivant.',
+    example: 'Un petit truc de merde au début génère une énorme pile de merde à la fin.',
+    written: true,
+    filler: false,
+    see: ['slop', 'review-bottleneck'],
+  },
+  {
+    slug: 'context-engineering',
+    term: 'Context engineering',
+    ipa: '/ˈkɒn.tekst ˌen.dʒɪˈnɪə.rɪŋ/',
+    pos: 'n.',
+    gloss: 'Choisir ce que le modèle lit avant d’écrire. Le prompt n’en est qu’une ligne.',
+    written: false,
+    filler: true,
+    see: ['harness'],
+  },
+  {
+    slug: 'everything-is-a-loop',
+    term: 'Everything is a loop',
+    ipa: '/ˈev.ri.θɪŋ ɪz ə luːp/',
+    pos: 'phr.',
+    gloss: 'Un agent ne fait qu’une chose : essayer, regarder, recommencer.',
+    written: false,
+    filler: true,
+    see: ['harness'],
+  },
+  {
+    slug: 'harness',
+    term: 'Harness',
+    ipa: '/ˈhɑː.nɪs/',
+    pos: 'n.',
+    gloss: 'Tout ce qu’on construit autour du modèle pour qu’il travaille : outils, règles, mémoire.',
+    written: false,
+    filler: true,
+    see: ['context-engineering', 'everything-is-a-loop'],
+  },
+  {
+    slug: 'review-bottleneck',
+    term: 'Review bottleneck',
+    ipa: '/rɪˈvjuː ˈbɒt.əl.nek/',
+    pos: 'n.',
+    gloss: 'L’IA écrit plus vite qu’on ne relit. Le goulot, c’est nous.',
+    written: false,
+    filler: true,
+    see: ['slop', 'taste'],
+  },
+  {
+    slug: 'slop',
+    term: 'Slop',
+    ipa: '/slɒp/',
+    pos: 'n.',
+    gloss: 'Ce qui a l’air fini et ne l’est pas.',
+    written: false,
+    filler: true,
+    see: ['compound-effect'],
+  },
+  {
+    slug: 'taste',
+    term: 'Taste',
+    ipa: '/teɪst/',
+    pos: 'n.',
+    gloss: 'Ce qui reste à l’humain quand tout le reste se génère.',
+    written: false,
+    filler: true,
+    see: ['review-bottleneck'],
+  },
+]
+
+export const bySlug = (slug: string): GlossaryTerm => TERMS.find(t => t.slug === slug)!
+
+/** the order the posts come out in: the written ones first, then the list */
+export const BY_ISSUE: GlossaryTerm[] = [...TERMS.filter(t => t.written), ...TERMS.filter(t => !t.written)]
+
+export const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']

@@ -1,0 +1,53 @@
+---
+/**
+ * DS (dev only): the three directions for the « AI glossary » series page, side by side to
+ * be chosen. Each opens on its own page, at full width and on the phone.
+ */
+import CollCard from '../../components/CollCard.astro'
+import Grid from '../../components/primitives/Grid.astro'
+import Lede from '../../components/primitives/Lede.astro'
+import Section from '../../components/primitives/Section.astro'
+import MonoLabel from '../../components/print/MonoLabel.astro'
+import SectionHead from '../../components/SectionHead.astro'
+import BaseLayout from '../../layouts/BaseLayout.astro'
+
+const DIRECTIONS = [
+  {
+    href: '/ds/ai-glossary-dictionary',
+    title: 'Le dictionnaire',
+    tag: 'Typographie',
+    description: 'Une page arrachée d’un dictionnaire imprimé : mots-guides, entrées en deux colonnes, prononciation, renvois, et un index à onglets découpé dans la tranche.',
+  },
+  {
+    href: '/ds/ai-glossary-plates',
+    title: 'Les planches',
+    tag: 'Trame',
+    description: 'Une planche tramée par mot, comme un livre de sciences naturelles. L’impression dit l’état : le mot écrit est imprimé, les autres sont encore sous presse.',
+  },
+  {
+    href: '/ds/ai-glossary-map',
+    title: 'La carte',
+    tag: 'Topo',
+    description: 'Le topo du blog passe au premier plan : un sommet par mot, un sentier entre deux mots qui se répondent, et un index des lieux sous la carte.',
+  },
+]
+---
+
+<BaseLayout title="AI glossary, trois directions — exhale DS" noindex>
+  <Section as="header" rhythm="none">
+    <MonoLabel>DS · Série · AI glossary</MonoLabel>
+  </Section>
+  <Section>
+    <SectionHead title="AI glossary" meta="[ Trois directions ]" titleAs="h1" />
+    <Lede>
+      La page d’accueil de la série, un lexique qui se consulte. Le même contenu dans les trois : « compound effect » écrit, six termes de remplissage en lien « à venir ».
+    </Lede>
+  </Section>
+  <Section>
+    <Grid cols={3}>
+      {DIRECTIONS.map(d => (
+        <CollCard tag={d.tag} title={d.title} description={d.description} footer="Ouvrir" href={d.href} />
+      ))}
+    </Grid>
+  </Section>
+</BaseLayout>
