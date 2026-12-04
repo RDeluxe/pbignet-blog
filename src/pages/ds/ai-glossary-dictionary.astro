@@ -1,0 +1,25 @@
+---
+/**
+ * DS (dev only): the AI glossary series page, direction « Le dictionnaire ». See
+ * `GlossaryDictionary`. Not wired to any content, no production route.
+ */
+import GlossaryDictionary from '../../components/ds/glossary/GlossaryDictionary.astro'
+import StudyBar from '../../components/ds/glossary/StudyBar.astro'
+import Masthead from '../../components/Masthead.astro'
+import Section from '../../components/primitives/Section.astro'
+import SiteFooter from '../../components/SiteFooter.astro'
+import BaseLayout from '../../layouts/BaseLayout.astro'
+---
+
+<BaseLayout title="AI glossary · Le dictionnaire — exhale DS" noindex>
+  <StudyBar name="Le dictionnaire" />
+  <Section as="header" rhythm="none">
+    <Masthead currentPath="/writing" />
+  </Section>
+  <main>
+    <Section rhythm="none">
+      <GlossaryDictionary />
+    </Section>
+  </main>
+  <SiteFooter />
+</BaseLayout>

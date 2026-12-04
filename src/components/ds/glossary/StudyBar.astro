@@ -1,0 +1,40 @@
+---
+/**
+ * DS study (dev only): the thin strip above each direction of the AI glossary page. It names
+ * the direction, links back to the kept one (the plates, at /ds/ai-glossary), and says the content is provisional. Sentence case
+ * on purpose: it is not an eyebrow of the page it frames.
+ */
+interface Props {
+  name: string
+}
+
+const { name } = Astro.props
+---
+
+<p class="study">
+  <a href="/ds/ai-glossary">DS · AI glossary</a>
+  <span aria-hidden="true">/</span>
+  <strong>{name}</strong>
+  <span class="note">Contenu provisoire : seul « compound effect » est de Pierrick, les six autres termes (†) sont du remplissage.</span>
+</p>
+
+<style>
+  .study {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2xs) var(--space-xs);
+    align-items: baseline;
+    margin: 0;
+    padding: var(--space-xs) var(--gutter);
+    border-bottom: 1px dashed var(--line);
+    font-family: var(--mono);
+    font-size: var(--fs-data);
+    color: var(--ink-3);
+  }
+  a { color: var(--ink-2); }
+  strong { color: var(--ink); font-weight: 700; }
+  .note { flex-basis: 100%; }
+  @media (min-width: 900px) {
+    .note { flex-basis: auto; margin-left: auto; }
+  }
+</style>

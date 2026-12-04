@@ -1,0 +1,294 @@
+---
+/**
+ * DS study (dev only), AI glossary page, direction « Le dictionnaire »: the series page is
+ * a page torn from a printed dictionary. Guide words over a rule, the title as a headword,
+ * then the entries run in, in two ruled columns under their letter: headword in bold, IPA,
+ * part of speech, numbered sense, example, cross-references. A thumb index on the sheet's
+ * right edge, as cut into a dictionary's fore-edge, jumps to a letter.
+ *
+ * The written term is the only one with a manicule in the margin and a « read » line; the
+ * others are « à venir » words (ComingSoon). Filler terms carry a dagger and a footnote.
+ */
+import ComingSoon from '../../article/ComingSoon.astro'
+import { bySlug, TERMS } from './terms'
+
+const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
+const letters = [...new Set(TERMS.map(t => t.term[0].toUpperCase()))]
+const groups = letters.map(l => ({ letter: l, terms: TERMS.filter(t => t.term[0].toUpperCase() === l) }))
+const first = TERMS[0]
+const last = TERMS[TERMS.length - 1]
+---
+
+<div class="dict">
+  <header class="head">
+    <p class="runhead">
+      <span>{first.term}</span>
+      <span class="run-mid">AI glossary · vol. 1</span>
+      <span>{last.term}</span>
+    </p>
+    <h1 class="title">AI glossary</h1>
+    <p class="def" lang="fr">
+      <span class="ipa">/ˌeɪ.aɪ ˈɡlɒs.ər.i/</span> <i class="pos">n.</i>
+      Les mots que je répète à tout le monde sur le travail avec l’IA. Un billet court pour chacun.
+    </p>
+  </header>
+
+  <nav class="thumbs" aria-label="Lettres">
+    {ALPHABET.map(l => letters.includes(l)
+      ? <a class="tab" data-on href={`#dict-${l.toLowerCase()}`}>{l}</a>
+      : <span class="tab" aria-hidden="true">{l}</span>)}
+  </nav>
+
+  <div class="cols" lang="fr">
+    {groups.map(g => (
+      <section class="letter" id={`dict-${g.letter.toLowerCase()}`} aria-label={g.letter}>
+        <h2 class="letter-head">{g.letter}</h2>
+        {g.terms.map(t => (
+          <p class="entry" id={`dict-${t.slug}`} data-written={t.written ? 'on' : 'off'}>
+            {t.written && <span class="hand" aria-hidden="true">☞</span>}
+            <dfn lang="en">{t.written ? <a href="#">{t.term}</a> : <ComingSoon>{t.term}</ComingSoon>}</dfn>{t.filler && <sup class="dag" title="Terme de remplissage">†</sup>}
+            {' '}<span class="ipa">{t.ipa}</span>
+            {' '}<i class="pos">{t.pos}</i>
+            {' '}<b class="num">1</b> {t.gloss}
+            {t.example && <> <i class="ex">« {t.example} »</i></>}
+            {' '}<span class="see">→&nbsp;{t.see.map((s, i) => <>{i > 0 && ', '}<a class="ref" href={`#dict-${s}`}>{bySlug(s).term}</a></>)}</span>
+            {t.written && <a class="read" href="#">Read the post · 3 min ↗</a>}
+          </p>
+        ))}
+      </section>
+    ))}
+  </div>
+
+  <footer class="foot">
+    <p class="note" lang="fr"><span class="dag">†</span> Terme de remplissage, pour la maquette : Pierrick ne l’a pas encore donné.</p>
+    <p class="folio">AI glossary · 1</p>
+  </footer>
+</div>
+
+<style>
+  .dict {
+    position: relative;
+  }
+
+  /* ---- head: guide words, the title as a headword, its definition ---- */
+  .runhead {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-m);
+    margin: var(--space-2xl) 0 0;
+    padding-bottom: var(--space-optical-6);
+    border-bottom: 1px solid var(--ink);
+    font-family: var(--mono);
+    font-size: var(--fs-data);
+    letter-spacing: var(--tr-data);
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+  .run-mid { color: var(--ink-3); }
+
+  .title {
+    margin: var(--space-xl) 0 0;
+    font-family: var(--display);
+    font-weight: var(--w-regular);
+    font-size: clamp(64px, 15vw, 212px); /* TODO token: the series title, between --fs-shead and --fs-hero */
+    line-height: 0.82;
+    letter-spacing: var(--tr-hero);
+    text-transform: uppercase;
+  }
+
+  .def {
+    max-width: 34ch;
+    margin: var(--space-l) 0 0;
+    font-family: var(--serif);
+    font-size: var(--fs-lead);
+    line-height: var(--lh-lead);
+    color: var(--ink-2);
+  }
+
+  .ipa {
+    font-family: var(--mono);
+    font-size: 0.78em;
+    letter-spacing: 0;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+  .pos {
+    font-family: var(--serif);
+    font-style: italic;
+    color: var(--ink-2);
+  }
+
+  /* ---- the thumb index, cut into the sheet's right edge ---- */
+  .thumbs {
+    position: fixed;
+    top: 50%;
+    right: 0;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    transform: translateY(-50%);
+    border-left: 1px solid var(--line);
+    background: var(--paper);
+  }
+  .tab {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 21px;
+    font-family: var(--mono);
+    font-size: var(--fs-tag);
+    color: var(--ink-3);
+    text-decoration: none;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .tab[data-on] {
+    background: var(--ink);
+    color: var(--paper);
+    font-weight: 700;
+    border-bottom-color: var(--paper);
+    transition: background var(--dur-base);
+  }
+  .tab[data-on]:hover,
+  .tab[data-on]:focus-visible {
+    background: var(--accent);
+  }
+
+  /* ---- the columns ---- */
+  .cols {
+    margin-top: var(--space-3xl);
+    padding-top: var(--space-2xl);
+    border-top: 1px solid var(--ink);
+    columns: 2;
+    column-gap: var(--space-4xl);
+    column-rule: 1px solid var(--line);
+  }
+
+  .letter + .letter { margin-top: var(--space-xl); }
+
+  .letter-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-m);
+    margin: 0 0 var(--space-m);
+    font-family: var(--display);
+    font-weight: var(--w-regular);
+    font-size: clamp(56px, 7vw, 96px); /* TODO token: the dictionary letter */
+    line-height: 0.8;
+    color: var(--accent);
+    break-after: avoid;
+  }
+  .letter-head::after {
+    content: '';
+    flex: 1;
+    border-top: 1px solid var(--line);
+  }
+
+  /* a run-in entry, the way a dictionary sets it. No hanging indent: `text-indent` would
+     reach the « à venir » tip inside the headword. */
+  .entry {
+    position: relative;
+    margin: 0 0 var(--space-xl);
+    font-family: var(--serif);
+    font-size: var(--fs-body);
+    line-height: var(--lh-body-tight);
+    color: var(--ink);
+    break-inside: avoid;
+  }
+
+  .hand {
+    position: absolute;
+    left: -1.5em;
+    top: -0.1em;
+    font-size: 1.3em;
+    color: var(--accent);
+  }
+
+  dfn {
+    font-family: var(--sans);
+    font-style: normal;
+    font-weight: 800;
+    font-size: 1.32em;
+    letter-spacing: -0.015em;
+  }
+  dfn a {
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+    text-decoration-color: var(--accent);
+  }
+  dfn a:hover { color: var(--accent-text); }
+
+  .dag {
+    font-family: var(--serif);
+    font-size: 0.8em;
+    color: var(--ink-3);
+  }
+
+  .num {
+    font-family: var(--sans);
+    font-weight: var(--w-bold);
+    font-size: 0.82em;
+    color: var(--accent-text);
+  }
+
+  .ex { color: var(--ink-2); }
+
+  .see {
+    font-family: var(--mono);
+    font-size: var(--fs-label);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    white-space: normal;
+  }
+  .see a { color: var(--accent-text); }
+  .ref { white-space: nowrap; }
+
+  .read {
+    display: block;
+    margin-top: var(--space-xs);
+    font-family: var(--mono);
+    font-size: var(--fs-data);
+    letter-spacing: var(--tr-data);
+    text-transform: uppercase;
+    color: var(--accent-text);
+  }
+
+  /* ---- foot: the dagger's note and the folio ---- */
+  .foot {
+    margin-top: var(--space-3xl);
+    padding-top: var(--space-m);
+    border-top: 1px solid var(--ink);
+  }
+  .note {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: var(--fs-body-sm);
+    color: var(--ink-3);
+  }
+  .folio {
+    margin: var(--space-2xl) 0 0;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: var(--fs-label);
+    letter-spacing: var(--tr-label);
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+
+  @media (max-width: 760px) {
+    .cols { columns: 1; }
+    .runhead .run-mid { display: none; }
+    /* the tabs live in the gutter: 20px at 390 */
+    .tab {
+      width: 15px;
+      height: 18px;
+      font-size: var(--fs-micro);
+    }
+    .hand {
+      position: static;
+      margin-right: 0.15em;
+    }
+  }
+</style>

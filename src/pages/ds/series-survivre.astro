@@ -1,0 +1,24 @@
+---
+/**
+ * DS (dev only): the home page of the « Survivre à l'IA » series (title to be found), the
+ * map born from the AI glossary study. See `SeriesMap`. Not wired to any content, no
+ * production route.
+ */
+import SeriesMap from '../../components/ds/series/SeriesMap.astro'
+import Masthead from '../../components/Masthead.astro'
+import Section from '../../components/primitives/Section.astro'
+import SiteFooter from '../../components/SiteFooter.astro'
+import BaseLayout from '../../layouts/BaseLayout.astro'
+---
+
+<BaseLayout title="Survivre à l’IA, la carte — exhale DS" noindex>
+  <Section as="header" rhythm="none">
+    <Masthead currentPath="/writing" />
+  </Section>
+  <main>
+    <Section rhythm="none">
+      <SeriesMap />
+    </Section>
+  </main>
+  <SiteFooter />
+</BaseLayout>

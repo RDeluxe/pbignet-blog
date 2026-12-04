@@ -1,0 +1,496 @@
+---
+/**
+ * DS study (dev only), AI glossary page, direction « Les planches »: one plate per term,
+ * like the plates of a natural history book. Each term has its emblem, a figure drawn in
+ * the trame (Bayer 4×4, the page ink): a pile that grows for compound effect, a page and the
+ * window chosen in it for context engineering, a ring and its runner, a neck, a block that
+ * melts for slop, a sphere caught in a net of straps and tied to a peg for harness, one clean shape among
+ * rough drafts for taste. One texture per figure: the trame, never a solid.
+ *
+ * The printing IS the status: a written term's plate is printed in full; a term to come is
+ * the same figure, under-inked: pale, the ink starved in streaks. Hovering a plate runs the
+ * press: the ink comes up while the trame boils, then falls back. On a touch screen the press
+ * runs as the plate crosses the middle of the screen. Reduced motion: still plates, no boil.
+ *
+ * The tiles are D2 (bare at rest, corner crosses + ink border + paper-2 on hover).
+ */
+import ComingSoon from '../../article/ComingSoon.astro'
+import { BY_ISSUE, roman } from './terms'
+
+const printed = BY_ISSUE.filter(t => t.written).length
+---
+
+<div class="plates">
+  <header class="head">
+    <h1 class="title">AI glossary</h1>
+    <div class="head-side">
+      <p class="lede" lang="fr">Les mots que je répète à tout le monde sur le travail avec l’IA. Une planche par mot. Celles qui ne sont pas encore imprimées attendent leur billet.</p>
+      <p class="meta">Planches I–{roman(BY_ISSUE.length)} · {printed} imprimée{printed > 1 ? 's' : ''} · {BY_ISSUE.length - printed}&nbsp;sous&nbsp;presse</p>
+    </div>
+  </header>
+
+  <ol class="grid">
+    {BY_ISSUE.map((t, i) => (
+      <li class="tile" data-state={t.written ? 'printed' : 'press'} data-size={i === 0 ? 'wide' : 'one'}>
+        <canvas class="emblem" data-emblem={t.slug} aria-hidden="true"></canvas>
+        <div class="cap">
+          <span class="pl">Pl. {roman(i + 1)}{t.filler && <span class="dag" title="Terme de remplissage"> †</span>}</span>
+          <span class="state">{t.written ? 'Imprimée' : 'Sous presse'}</span>
+        </div>
+        <h2 class="term" lang="en">
+          {t.written ? <a class="cover-link" href="#">{t.term}</a> : <ComingSoon>{t.term}</ComingSoon>}
+        </h2>
+        <p class="ipa" lang="en">{t.ipa} <i>{t.pos}</i></p>
+        <p class="gloss" lang="fr">{t.gloss}{t.example && <> <i>« {t.example} »</i></>}</p>
+        {t.written && <span class="read" aria-hidden="true">Lire · 3 min ↗</span>}
+      </li>
+    ))}
+  </ol>
+
+  <p class="note" lang="fr"><span class="dag">†</span> Terme de remplissage, pour la maquette : Pierrick ne l’a pas encore donné.</p>
+</div>
+
+<script>
+import { still, threshold } from '../../../lib/trame'
+
+/** emblem fields: (u, v) in [0, 1], v going down, aspect = w / h → ink level in [0, 1] */
+type Field = (u: number, v: number, aspect: number) => number
+
+function hash(x: number, y: number): number {
+  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453
+  return s - Math.floor(s)
+}
+const smooth = (t: number): number => t * t * (3 - 2 * t)
+function vnoise(x: number, y: number): number {
+  const xi = Math.floor(x)
+  const yi = Math.floor(y)
+  const xf = smooth(x - xi)
+  const yf = smooth(y - yi)
+  const a = hash(xi, yi)
+  const b = hash(xi + 1, yi)
+  const c = hash(xi, yi + 1)
+  const d = hash(xi + 1, yi + 1)
+  return a + (b - a) * xf + (c - a) * yf + (a - b - c + d) * xf * yf
+}
+const clamp = (x: number): number => Math.max(0, Math.min(1, x))
+const band = (x: number, w: number): number => clamp(1 - Math.abs(x) / w)
+
+const FIELDS: Record<string, Field> = {
+  // a pile that grows faster than it is fed: strata, thin on the left, a heap on the right
+  'compound-effect': (u, v) => {
+    const k = 4.2
+    const h = 0.03 + 0.86 * (Math.exp(k * u) - 1) / (Math.exp(k) - 1)
+    const y = 1 - v
+    if (y > h)
+      return 0
+    const strata = 0.5 + 0.5 * Math.sin((y / Math.max(h, 0.05)) * 26)
+    return clamp(0.42 + 0.38 * (y / h) + 0.22 * strata)
+  },
+  // context engineering: a page of lines, and the window chosen out of it, the only part
+  // that is printed dark: what the model gets to read
+  'context-engineering': (u, v) => {
+    const edge = 0.012
+    const onX = (Math.abs(u - 0.13) < edge || Math.abs(u - 0.83) < edge) && v > 0.27 && v < 0.73
+    const onY = (Math.abs(v - 0.27) < edge || Math.abs(v - 0.73) < edge) && u > 0.13 && u < 0.83
+    if (onX || onY)
+      return 0.84
+    const rows = 13
+    const ry = v * rows
+    const row = Math.floor(ry)
+    const fy = ry - row
+    if (fy < 0.3 || fy > 0.7)
+      return 0
+    const len = 0.5 + 0.48 * hash(row, 3)
+    if (u > len || vnoise(u * 16, row * 3.1) < 0.22)
+      return 0
+    const win = u > 0.16 && u < 0.8 && v > 0.3 && v < 0.7
+    return win ? 0.8 : 0.2
+  },
+  // everything is a loop: one thin ring, and the runner going round it
+  'everything-is-a-loop': (u, v, a) => {
+    const x = (u - 0.5) * a
+    const y = v - 0.5
+    // the runner, a disc wider than the ring it sits on
+    if (Math.hypot(x - 0.3 * Math.SQRT1_2, y + 0.3 * Math.SQRT1_2) < 0.075)
+      return 0.85
+    return Math.abs(Math.hypot(x, y) - 0.3) < 0.03 ? 0.84 : 0
+  },
+  // the harness: the model, a sphere shaded as an engraving would, caught in a net of
+  // straps, and tied by one line to a peg in the ground, like a balloon
+  'harness': (u, v, a) => {
+    const x = (u - 0.5) * a
+    const y = v
+    const cy = 0.36
+    const R = 0.24
+    const d = Math.hypot(x, y - cy)
+    const equator = band((x / R) ** 2 + ((y - cy) / (0.3 * R)) ** 2 - 1, 0.3)
+    const meridian = band((x / (0.42 * R)) ** 2 + ((y - cy) / R) ** 2 - 1, 0.3)
+    if (d < R) {
+      if (equator > 0.3 || meridian > 0.3)
+        return 0.85
+      // its rim, then light from the top left: the shade rises to the bottom right
+      if (d > R * 0.9)
+        return 0.84
+      return 0.12 + 0.3 * clamp(0.5 + 0.5 * ((x + y - cy) / R) * 0.8)
+    }
+    const seg = (ax: number, ay: number, bx: number, by: number): number => {
+      const t = clamp(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2))
+      return Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay))
+    }
+    const peg = 0.9
+    if (seg(0, cy + R, 0, peg) < 0.014)
+      return 0.8
+    // the peg, then the ground it is driven into
+    if (seg(-0.03, peg - 0.05, 0.03, peg - 0.05) < 0.014 || (Math.abs(y - peg) < 0.012 && Math.abs(x) < 0.22))
+      return 0.8
+    return 0
+  },
+  // a neck: a crowd above, a trickle below
+  'review-bottleneck': (u, v, a) => {
+    const x = (u - 0.5) * a
+    const y = v - 0.5
+    const w = 0.035 + 0.75 * Math.abs(y) ** 1.6
+    if (Math.abs(x) > w)
+      return 0
+    return y < 0 ? 0.55 + 0.4 * (-y * 2) : 0.18 + 0.1 * vnoise(u * 30, v * 30)
+  },
+  // slop: a block that looks finished at the top, and melts down into a puddle
+  'slop': (u, v) => {
+    const top = 0.14
+    const bot = 0.5
+    const k = clamp((v - top) / (bot - top))
+    const wob = 0.05 * k * k * (vnoise(v * 18, 1) - 0.5)
+    const l = 0.28 - 0.02 * k + wob
+    const r = 0.72 + 0.02 * k - wob
+    if (v > top && v < bot && u > l && u < r)
+      return 0.45 + 0.35 * (1 - k)
+    // the drips: each column runs down as far as its noise says
+    const reach = bot + 0.36 * vnoise(u * 16, 7) ** 2
+    const col = band((u * 40) % 1 - 0.5, 0.42)
+    if (v >= bot && v < reach && u > l && u < r)
+      return 0.7 * col
+    // the puddle
+    const e = ((u - 0.5) / 0.44) ** 2 + ((v - 0.9) / (0.07 + 0.03 * vnoise(u * 9, 3))) ** 2
+    return e < 1 ? 0.5 + 0.2 * vnoise(u * 20, v * 20) : 0
+  },
+  // taste: rough drafts scattered on the plate, and the one clean shape among them
+  'taste': (u, v, a) => {
+    const x = u * a
+    const dots: [number, number][] = [[0.14, 0.2], [0.38, 0.14], [0.66, 0.24], [0.88, 0.16], [0.22, 0.52], [0.78, 0.5], [0.12, 0.84], [0.4, 0.8], [0.66, 0.86], [0.9, 0.78]]
+    const cx = 0.52 * a
+    const cy = 0.48
+    if (Math.hypot(x - cx, v - cy) < 0.12)
+      return 1
+    for (const [du, dv] of dots) {
+      const dx = x - du * a
+      const dy = v - dv
+      const r = Math.hypot(dx, dy)
+      const edge = 0.075 + 0.03 * (vnoise(Math.atan2(dy, dx) * 2 + du * 9, dv * 9) - 0.5) * 2
+      if (r < edge)
+        return 0.32 + 0.2 * vnoise(x * 60, v * 60)
+    }
+    return 0
+  },
+}
+
+const CELL = 3 // px per dot on screen
+const PALE = 0.3 // a plate in press: the ink that reached the paper
+const STARVE = 0.42
+const MARGIN = 0.06 // and how much of it the starved roller dropped, in streaks
+const ink = (): string => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#3d491d'
+
+/** `inked` in [0, 1]: 1 is a full print, 0 the plate in press */
+function draw(canvas: HTMLCanvasElement, inked: number, jitter: number): void {
+  const field = FIELDS[canvas.dataset.emblem ?? '']
+  if (!field)
+    return
+  const W = Math.max(1, Math.round(canvas.clientWidth / CELL))
+  const H = Math.max(1, Math.round(canvas.clientHeight / CELL))
+  canvas.width = W
+  canvas.height = H
+  const g = canvas.getContext('2d')!
+  const img = g.createImageData(W, H)
+  const hex = ink().replace('#', '')
+  const rgb = [0, 2, 4].map(i => Number.parseInt(hex.slice(i, i + 2), 16))
+  const aspect = W / H
+  const alpha = Math.round(255 * (PALE + (1 - PALE) * inked))
+  const starve = STARVE * (1 - inked)
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      // a printer's margin round every figure: nothing runs to the edge of its plate
+      const u = ((x + 0.5) / W - MARGIN) / (1 - 2 * MARGIN)
+      const v = ((y + 0.5) / H - MARGIN) / (1 - 2 * MARGIN)
+      // one texture per figure, the trame: it never closes into a solid
+      const f = u < 0 || u > 1 || v < 0 || v > 1 ? 0 : Math.min(0.84, field(u, v, aspect))
+      const th = threshold(x, y) + (Math.random() - 0.5) * jitter
+      // the roller runs short of ink in horizontal streaks, in the shading only: the drawn
+      // lines (0.8 and up) keep their ink, so a pale figure still says its word
+      if (th < f && (f >= 0.8 || vnoise(x / Math.min(W * 0.18, 22), y / 2.6) >= starve)) {
+        const o = (y * W + x) * 4
+        img.data[o] = rgb[0]
+        img.data[o + 1] = rgb[1]
+        img.data[o + 2] = rgb[2]
+        img.data[o + 3] = alpha
+      }
+    }
+  }
+  g.putImageData(img, 0, 0)
+}
+
+const tiles = [...document.querySelectorAll<HTMLElement>('.plates .tile')]
+const restOf = (tile: HTMLElement): number => (tile.dataset.state === 'printed' ? 1 : 0)
+// each plate's ink as it stands, so a resize redraws a plate mid-press where it is
+const levels = new Map(tiles.map(t => [t, restOf(t)]))
+const paint = (): void => tiles.forEach(t => draw(t.querySelector('canvas')!, levels.get(t)!, 0))
+// the observer paints once as it starts, then on every resize
+new ResizeObserver(paint).observe(document.querySelector('.plates .grid')!)
+
+// the press: the ink comes up while the trame boils, then falls back
+const runs = new Map<HTMLElement, (target: number) => void>()
+for (const tile of tiles) {
+  const canvas = tile.querySelector('canvas')!
+  let raf = 0
+  let last = 0
+  runs.set(tile, (target: number): void => {
+    cancelAnimationFrame(raf)
+    if (still()) {
+      levels.set(tile, restOf(tile))
+      draw(canvas, restOf(tile), 0)
+      return
+    }
+    const tick = (now: number): void => {
+      const level = levels.get(tile)! + (target - levels.get(tile)!) * 0.07
+      levels.set(tile, level)
+      if (now - last > 100) { // the boil: 10 steps a second, as the house trame
+        last = now
+        draw(canvas, level, 0.12)
+      }
+      if (Math.abs(target - level) > 0.01) {
+        raf = requestAnimationFrame(tick)
+      }
+      else {
+        levels.set(tile, target)
+        draw(canvas, target, target === restOf(tile) ? 0 : 0.06)
+      }
+    }
+    raf = requestAnimationFrame(tick)
+  })
+}
+
+if (matchMedia('(hover: hover)').matches) {
+  for (const [tile, run] of runs) {
+    tile.addEventListener('mouseenter', () => run(1))
+    tile.addEventListener('mouseleave', () => run(restOf(tile)))
+  }
+}
+else {
+  // no hover on a touch screen: a plate goes through the press as it crosses the middle band
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      const tile = e.target as HTMLElement
+      runs.get(tile)!(e.isIntersecting ? 1 : restOf(tile))
+    }
+  }, { rootMargin: '-40% 0px -40% 0px' })
+  tiles.forEach(t => io.observe(t))
+}
+</script>
+
+<style>
+  /* ---- head: the title on the left, the lede and the count on the right ---- */
+  .head {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--space-xl) var(--space-3xl);
+    align-items: end;
+    margin-top: var(--space-3xl);
+    padding-bottom: var(--space-xl);
+    border-bottom: 1px solid var(--ink);
+  }
+  .title {
+    margin: 0;
+    font-family: var(--display);
+    font-weight: var(--w-regular);
+    font-size: clamp(64px, 10vw, 152px); /* TODO token: the series title */
+    line-height: 0.82;
+    letter-spacing: var(--tr-hero);
+    text-transform: uppercase;
+  }
+  .lede {
+    max-width: 36ch;
+    margin: 0;
+    font-family: var(--serif);
+    font-size: var(--fs-lead-intro);
+    line-height: var(--lh-lead);
+    color: var(--ink-2);
+  }
+  .meta {
+    margin: var(--space-sm) 0 0;
+    font-family: var(--mono);
+    font-size: var(--fs-label);
+    letter-spacing: var(--tr-label);
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+
+  /* ---- the plates ---- */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--space-xl);
+    margin: var(--space-3xl) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tile[data-size='wide'] { grid-column: span 2; }
+
+  .tile {
+    --cx-len: var(--cross-size);
+    --cx-w: var(--cross-weight);
+    --cx-out: var(--cross-out);
+    --cx-mid: calc((var(--cx-len) - var(--cx-w)) / 2);
+    --cx-bar: linear-gradient(var(--ink-2) 0 0);
+
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-s);
+    padding: var(--space-l); /* TODO token: tile padding, as CollCard */
+    border: 1px solid var(--line);
+    background: var(--paper);
+    transition: background var(--dur-slow) ease, border-color var(--dur-slow) ease;
+  }
+  .tile::before,
+  .tile::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--cx-out));
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--dur-fast) ease;
+    background-repeat: no-repeat;
+    background-image: var(--cx-bar), var(--cx-bar), var(--cx-bar), var(--cx-bar);
+  }
+  .tile::before {
+    background-size: var(--cx-w) var(--cx-len);
+    background-position: left var(--cx-mid) top 0, right var(--cx-mid) top 0, left var(--cx-mid) bottom 0, right var(--cx-mid) bottom 0;
+  }
+  .tile::after {
+    background-size: var(--cx-len) var(--cx-w);
+    background-position: left 0 top var(--cx-mid), right 0 top var(--cx-mid), left 0 bottom var(--cx-mid), right 0 bottom var(--cx-mid);
+  }
+  .tile:hover,
+  .tile:focus-within {
+    background: var(--paper-2);
+    border-color: var(--ink-2);
+  }
+  .tile:hover::before,
+  .tile:hover::after,
+  .tile:focus-within::before,
+  .tile:focus-within::after {
+    opacity: 1;
+  }
+
+  .emblem {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    image-rendering: pixelated;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  /* the wide plate takes the row's height, set by its square neighbours */
+  .tile[data-size='wide'] .emblem { aspect-ratio: auto; height: 0; flex: 1 1 auto; }
+
+  .cap {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: var(--fs-tag);
+    letter-spacing: var(--tr-tag);
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .tile[data-state='printed'] .state { color: var(--accent-text); }
+  .dag { font-family: var(--serif); letter-spacing: 0; }
+
+  /* a word to come: Archivo, ink-3, a faint dotted rule; the written word alone is Anton, in
+     the accent, the one live link of the page */
+  .term {
+    margin: 0;
+    font-family: var(--sans);
+    font-weight: var(--w-semibold);
+    font-size: var(--fs-title);
+    line-height: var(--lh-title);
+    letter-spacing: var(--tr-title);
+  }
+  .term :global(.word) {
+    color: var(--ink-2);
+    text-decoration-thickness: 1px;
+    text-decoration-color: var(--line-strong);
+  }
+  .tile[data-state='printed'] .term {
+    font-family: var(--display);
+    font-weight: var(--w-regular);
+    font-size: clamp(36px, 4vw, 60px);
+    line-height: 0.95;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+  }
+  .ipa {
+    margin: calc(-1 * var(--space-2xs)) 0 0;
+    font-family: var(--serif);
+    font-size: var(--fs-body-xs);
+    color: var(--ink-3);
+  }
+
+  /* the written plate: the whole tile is its link */
+  .cover-link {
+    color: var(--accent-text);
+    text-decoration: none;
+  }
+  .cover-link::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+  .cover-link:focus-visible { outline: none; }
+
+  .gloss {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: var(--fs-body-sm);
+    line-height: var(--lh-body-tight);
+    color: var(--ink-2);
+  }
+  .tile[data-size='wide'] .gloss { font-size: var(--fs-body); max-width: 44ch; }
+
+  .read {
+    font-family: var(--mono);
+    font-size: var(--fs-data);
+    letter-spacing: var(--tr-data);
+    text-transform: uppercase;
+    color: var(--accent-text);
+  }
+
+  .note {
+    margin: var(--space-2xl) 0 0;
+    font-family: var(--serif);
+    font-size: var(--fs-body-sm);
+    color: var(--ink-3);
+  }
+
+  @media (max-width: 1000px) {
+    .grid { grid-template-columns: repeat(2, 1fr); }
+    /* the wide plate has its row to itself: it keeps its own ratio */
+    .tile[data-size='wide'] .emblem { aspect-ratio: 2; height: auto; flex: none; }
+  }
+  @media (max-width: 760px) {
+    .head { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) {
+    .grid { gap: var(--space-s); }
+    .tile { padding: var(--space-s); gap: var(--space-xs); }
+    .tile[data-state='printed'] .term { font-size: 34px; }
+    .gloss { font-size: var(--fs-body-xs); }
+  }
+</style>
