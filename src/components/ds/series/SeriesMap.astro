@@ -29,9 +29,11 @@ const relief = reliefSvg.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$
 
 function dms(deg: number, pos: string, neg: string): string {
   const a = Math.abs(deg)
-  const d = Math.floor(a)
-  const m = Math.floor((a - d) * 60)
-  const s = Math.round(((a - d) * 60 - m) * 60)
+  // round to the second first, so 59.6″ carries into the minute (and 59′60″ into the degree)
+  const all = Math.round(a * 3600)
+  const d = Math.floor(all / 3600)
+  const m = Math.floor(all / 60) % 60
+  const s = all % 60
   return `${d}°${String(m).padStart(2, '0')}′${String(s).padStart(2, '0')}″\u00A0${deg >= 0 ? pos : neg}`
 }
 const coords = `${dms(place.lat, 'N', 'S')} · ${dms(place.lon, 'E', 'O')}`
@@ -68,7 +70,7 @@ const written = STOPS.filter(s => s.written).length
                   <span class="slip" data-x={s.x} data-y={s.y}>
                     <span class="num">{pad(i + 1)}</span>
                     <span class="name">{STOPS[i].written ? <a href="#">{STOPS[i].title}</a> : <ComingSoon>{STOPS[i].title}</ComingSoon>}</span>
-                    {s.alt !== undefined && <span class="alt" title="le point le plus haut de la feuille">{s.alt}&nbsp;m</span>}
+                    {s.alt !== undefined && <span class="alt" title="le sommet de la feuille">{s.alt}&nbsp;m</span>}
                   </span>
                 </li>
               ))}
@@ -115,7 +117,7 @@ const written = STOPS.filter(s => s.written).length
 </div>
 
 <script>
-  import { BAYER4 } from '../../../lib/trame'
+  import { threshold } from '../../../lib/trame'
 
   // a row of the itinerary lights its stop on the sheet
   for (const row of document.querySelectorAll<HTMLElement>('.itin .row')) {
@@ -171,11 +173,16 @@ const written = STOPS.filter(s => s.written).length
       order = new Float32Array(cols * rows)
       for (let y = 0; y < rows; y++) {
         for (let x = 0; x < cols; x++)
-          order[y * cols + x] = 0.7 * Math.hypot(x - px, y - py) / far + 0.3 * (BAYER4[(y % 4) * 4 + (x % 4)] + 0.5) / 16
+          order[y * cols + x] = 0.7 * Math.hypot(x - px, y - py) / far + 0.3 * threshold(x, y)
       }
     }
 
+    let ink = ''
+    let drawn = -1
     function paint(t: number): void {
+      if (t === drawn)
+        return
+      drawn = t
       terrain!.style.setProperty('--relief', String(Math.max(0, 1 - t * 1.6)))
       terrain!.dataset.view = t > 0.5 ? 'photo' : 'relief'
       terrain!.toggleAttribute('data-photo', t > 0)
@@ -183,7 +190,7 @@ const written = STOPS.filter(s => s.written).length
       g.clearRect(0, 0, cols, rows)
       if (t <= 0 || t >= 1 || !order)
         return
-      g.fillStyle = getComputedStyle(terrain!).backgroundColor
+      g.fillStyle = ink ||= getComputedStyle(terrain!).backgroundColor
       for (let i = 0; i < order.length; i++) {
         if (order[i] >= t)
           g.fillRect(i % cols, Math.floor(i / cols), 1, 1)
@@ -198,6 +205,7 @@ const written = STOPS.filter(s => s.written).length
         return
       }
       measure()
+      drawn = -1
       const from = shown
       const start = performance.now()
       const tick = (now: number): void => {
@@ -211,7 +219,9 @@ const written = STOPS.filter(s => s.written).length
     }
 
     let quiet = 0
+    let clicks = 0
     pin.addEventListener('click', async () => {
+      const click = ++clicks
       const on = pin.getAttribute('aria-pressed') !== 'true'
       pin.setAttribute('aria-pressed', String(on))
       pin.setAttribute('aria-label', (on ? pin.dataset.on : pin.dataset.off)!)
@@ -221,6 +231,9 @@ const written = STOPS.filter(s => s.written).length
       quiet = window.setTimeout(() => terrain.removeAttribute('data-tell'), 2600)
       if (on)
         await load()
+      // a second click while the photo was loading has the last word
+      if (click !== clicks)
+        return
       target = on ? 1 : 0
       run()
     })

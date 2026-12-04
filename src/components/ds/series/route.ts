@@ -213,12 +213,14 @@ export function walk(kind: Sheet): { spots: Spot[], d: string } {
   // legs long, the stops do not crowd: the shorter leg is what counts), and away from the way up
   const lower = byZ.slice(0, Math.round(byZ.length * LOWER))
   const aside = (k: number): number => Math.min(...up.map(q => far(k, q)))
+  // if no low cell stands that far from the way up, the one that stands farthest will do
   let end = lower[0]
   let score = -Infinity
   for (let j = 0; j < lower.length; j += 3) {
     const e = lower[j]
-    const sc = Math.min(far(e, high), far(start, high)) + 0.7 * far(e, start)
-    if (sc > score && aside(e) >= ASIDE * Math.min(W, H)) {
+    const off = aside(e)
+    const sc = off >= ASIDE * Math.min(W, H) ? Math.min(far(e, high), far(start, high)) + 0.7 * far(e, start) : off - 1e6
+    if (sc > score) {
       score = sc
       end = e
     }

@@ -21,6 +21,7 @@
 import { Buffer } from 'node:buffer'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
 
 const require = createRequire(import.meta.resolve('astro'))
 const sharp = require('sharp')
@@ -212,6 +213,6 @@ writeFileSync(META_OUT, `${JSON.stringify({ interval, min: Math.round(lo), max: 
 
 // ---- the photo ----
 const jpeg = await getMap('ORTHOIMAGERY.ORTHOPHOTOS', 'image/jpeg', ORTHO_N)
-await sharp(jpeg).webp({ quality: 68 }).toFile(ORTHO_OUT.pathname)
+await sharp(jpeg).webp({ quality: 68 }).toFile(fileURLToPath(ORTHO_OUT))
 
 console.log(`${place.name}: ${Math.round(lo)}–${Math.round(hi)} m, every ${interval} m, ${paths.length} levels`)

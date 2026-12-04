@@ -15,7 +15,7 @@
  * The tiles are D2 (bare at rest, corner crosses + ink border + paper-2 on hover).
  */
 import ComingSoon from '../../article/ComingSoon.astro'
-import { BY_ISSUE, ROMAN } from './terms'
+import { BY_ISSUE, roman } from './terms'
 
 const printed = BY_ISSUE.filter(t => t.written).length
 ---
@@ -25,7 +25,7 @@ const printed = BY_ISSUE.filter(t => t.written).length
     <h1 class="title">AI glossary</h1>
     <div class="head-side">
       <p class="lede" lang="fr">Les mots que je répète à tout le monde sur le travail avec l’IA. Une planche par mot. Celles qui ne sont pas encore imprimées attendent leur billet.</p>
-      <p class="meta">Plates I–{ROMAN[BY_ISSUE.length - 1]} · {printed} printed · {BY_ISSUE.length - printed} in press</p>
+      <p class="meta">Plates I–{roman(BY_ISSUE.length)} · {printed} printed · {BY_ISSUE.length - printed} in press</p>
     </div>
   </header>
 
@@ -34,7 +34,7 @@ const printed = BY_ISSUE.filter(t => t.written).length
       <li class="tile" data-state={t.written ? 'printed' : 'press'} data-size={i === 0 ? 'wide' : 'one'}>
         <canvas class="emblem" data-emblem={t.slug} aria-hidden="true"></canvas>
         <div class="cap">
-          <span class="pl">Pl. {ROMAN[i]}{t.filler && <span class="dag" title="Terme de remplissage"> †</span>}</span>
+          <span class="pl">Pl. {roman(i + 1)}{t.filler && <span class="dag" title="Terme de remplissage"> †</span>}</span>
           <span class="state">{t.written ? 'Printed' : 'In press'}</span>
         </div>
         <h2 class="term" lang="en">
@@ -51,7 +51,7 @@ const printed = BY_ISSUE.filter(t => t.written).length
 </div>
 
 <script>
-import { BAYER4, still } from '../../../lib/trame'
+import { still, threshold } from '../../../lib/trame'
 
 /** emblem fields: (u, v) in [0, 1], v going down, aspect = w / h → ink level in [0, 1] */
 type Field = (u: number, v: number, aspect: number) => number
@@ -222,7 +222,7 @@ function draw(canvas: HTMLCanvasElement, inked: number, jitter: number): void {
       const v = ((y + 0.5) / H - MARGIN) / (1 - 2 * MARGIN)
       // one texture per figure, the trame: it never closes into a solid
       const f = u < 0 || u > 1 || v < 0 || v > 1 ? 0 : Math.min(0.84, field(u, v, aspect))
-      const th = (BAYER4[(y % 4) * 4 + (x % 4)] + 0.5) / 16 + (Math.random() - 0.5) * jitter
+      const th = threshold(x, y) + (Math.random() - 0.5) * jitter
       // the roller runs short of ink in horizontal streaks, in the shading only: the drawn
       // lines (0.8 and up) keep their ink, so a pale figure still says its word
       if (th < f && (f >= 0.8 || vnoise(x / Math.min(W * 0.18, 22), y / 2.6) >= starve)) {
@@ -239,8 +239,10 @@ function draw(canvas: HTMLCanvasElement, inked: number, jitter: number): void {
 
 const tiles = [...document.querySelectorAll<HTMLElement>('.plates .tile')]
 const restOf = (tile: HTMLElement): number => (tile.dataset.state === 'printed' ? 1 : 0)
-const paint = (): void => tiles.forEach(t => draw(t.querySelector('canvas')!, restOf(t), 0))
-paint()
+// each plate's ink as it stands, so a resize redraws a plate mid-press where it is
+const levels = new Map(tiles.map(t => [t, restOf(t)]))
+const paint = (): void => tiles.forEach(t => draw(t.querySelector('canvas')!, levels.get(t)!, 0))
+// the observer paints once as it starts, then on every resize
 new ResizeObserver(paint).observe(document.querySelector('.plates .grid')!)
 
 // the press: the ink comes up while the trame boils, then falls back
@@ -248,24 +250,28 @@ const runs = new Map<HTMLElement, (target: number) => void>()
 for (const tile of tiles) {
   const canvas = tile.querySelector('canvas')!
   let raf = 0
-  let level = restOf(tile)
   let last = 0
   runs.set(tile, (target: number): void => {
     cancelAnimationFrame(raf)
     if (still()) {
+      levels.set(tile, restOf(tile))
       draw(canvas, restOf(tile), 0)
       return
     }
     const tick = (now: number): void => {
-      level += (target - level) * 0.07
+      const level = levels.get(tile)! + (target - levels.get(tile)!) * 0.07
+      levels.set(tile, level)
       if (now - last > 100) { // the boil: 10 steps a second, as the house trame
         last = now
         draw(canvas, level, 0.12)
       }
-      if (Math.abs(target - level) > 0.01)
+      if (Math.abs(target - level) > 0.01) {
         raf = requestAnimationFrame(tick)
-      else
+      }
+      else {
+        levels.set(tile, target)
         draw(canvas, target, target === restOf(tile) ? 0 : 0.06)
+      }
     }
     raf = requestAnimationFrame(tick)
   })

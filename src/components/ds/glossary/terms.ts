@@ -120,4 +120,12 @@ export const bySlug = (slug: string): GlossaryTerm => TERMS.find(t => t.slug ===
 /** the order the posts come out in: the written ones first, then the list */
 export const BY_ISSUE: GlossaryTerm[] = [...TERMS.filter(t => t.written), ...TERMS.filter(t => !t.written)]
 
-export const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']
+/** a plate's number in Roman numerals, 1 → I, 14 → XIV */
+export function roman(n: number): string {
+  const steps: [number, string][] = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]
+  let out = ''
+  for (const [v, r] of steps) {
+    for (; n >= v; n -= v) out += r
+  }
+  return out
+}
