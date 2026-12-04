@@ -13,6 +13,7 @@
     "preview": "astro preview",
     "astro": "astro",
     "cover": "node scripts/cover.mjs",
+    "ds:place": "node scripts/ds-place.mjs",
     "lint": "eslint .",
     "post:import": "node scripts/vault-to-post.ts",
     "redirects": "node scripts/gen-redirects.ts",

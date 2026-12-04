@@ -1,0 +1,680 @@
+---
+/**
+ * DS study (dev only): the home page of the « Survivre à l'IA » series (title to be found),
+ * born from the glossary's « La carte » (Pierrick, 04/12/2026). The series is a walk: one
+ * stop per post, in reading order, on the relief of a real place. A pin in the bottom right
+ * corner of the sheet tells where it is (coordinates, a few words) and, pressed, turns the
+ * relief into the aerial photo of the same square, through the blog's trame.
+ *
+ * The place is one parameter, `place.json`: edit it, then `pnpm ds:place` fetches its relief
+ * and photo once (IGN, Licence Ouverte Etalab 2.0) into static files. The page calls no map
+ * service.
+ *
+ * The route zigzags, so every stop is a turn: its name goes on the outer side of the turn,
+ * where the trail never runs. Two sheets: landscape from 761px, portrait below, where the
+ * route becomes switchbacks down the middle and the names go left and right of it.
+ */
+import ComingSoon from '../../article/ComingSoon.astro'
+import Plate from '../../print/Plate.astro'
+import place from './place.json'
+import meta from './relief.meta.json'
+import reliefSvg from './relief.svg?raw'
+import { STOPS } from './stops'
+
+type Sheet = 'land' | 'port'
+type Side = 'above' | 'below' | 'left' | 'right'
+
+const SIZE = { land: [1200, 800], port: [600, 800] } as const
+
+/*
+ * Where the stops go. Landscape: left to right, up and down in turn, the high turns rising
+ * towards the middle of the series, Hauteur at the top. Portrait: switchbacks, down the
+ * sheet, from one side of the middle band to the other.
+ */
+function spots(kind: Sheet): { u: number, v: number, side: Side }[] {
+  const n = STOPS.length
+  return STOPS.map((_, i) => {
+    const arc = Math.sin(Math.PI * i / (n - 1))
+    if (kind === 'land') {
+      const up = i % 2 === 0
+      return { u: 0.1 + i * (0.76 / (n - 1)), v: up ? 0.5 - 0.22 * arc : 0.84 - 0.12 * arc, side: up ? 'above' : 'below' }
+    }
+    const left = i % 2 === 0
+    return { u: left ? 0.42 : 0.56, v: 0.07 + i * (0.8 / (n - 1)), side: left ? 'left' : 'right' }
+  })
+}
+
+/** the route through the stops, a Catmull-Rom curve, in the sheet's units */
+function route(kind: Sheet): string {
+  const [w, h] = SIZE[kind]
+  const p = spots(kind).map(s => [s.u * w, s.v * h])
+  const at = (i: number): number[] => p[Math.max(0, Math.min(p.length - 1, i))]
+  const f = (n: number): string => n.toFixed(1)
+  let d = `M${f(p[0][0])} ${f(p[0][1])}`
+  for (let i = 0; i < p.length - 1; i++) {
+    const [a, b, c, e] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
+    d += `C${f(b[0] + (c[0] - a[0]) / 6)} ${f(b[1] + (c[1] - a[1]) / 6)} ${f(c[0] - (e[0] - b[0]) / 6)} ${f(c[1] - (e[1] - b[1]) / 6)} ${f(c[0])} ${f(c[1])}`
+  }
+  return d
+}
+
+const relief = reliefSvg.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '')
+
+function dms(deg: number, pos: string, neg: string): string {
+  const a = Math.abs(deg)
+  const d = Math.floor(a)
+  const m = Math.floor((a - d) * 60)
+  const s = Math.round(((a - d) * 60 - m) * 60)
+  return `${d}°${String(m).padStart(2, '0')}′${String(s).padStart(2, '0')}″\u00A0${deg >= 0 ? pos : neg}`
+}
+const coords = `${dms(place.lat, 'N', 'S')} · ${dms(place.lon, 'E', 'O')}`
+
+const pad = (n: number): string => String(n).padStart(2, '0')
+const written = STOPS.filter(s => s.written).length
+---
+
+<div class="series">
+  <header class="head">
+    <p class="meta">Série · {STOPS.length} étapes · {written} publiée{written > 1 ? 's' : ''}</p>
+    <h1 class="title">Survivre à l’IA</h1>
+    <p class="title-note" lang="fr">(titre à trouver)</p>
+    <p class="lede" lang="fr">Neuf billets à lire dans l’ordre, comme un itinéraire, de l’acceptation jusqu’à la sortie. Aucun n’est encore écrit&#8239;: les étapes attendent leur billet.</p>
+  </header>
+
+  <div class="sheet">
+    <Plate grid={false} tag={`Feuille 01 · ${place.name}`}>
+      <div class="terrain" data-view="relief">
+        <img class="ortho" alt={`Vue aérienne de ${place.name}`} data-src="/ds/series-survivre/ortho.webp" width="1600" height="1600" decoding="async" />
+        <canvas class="veil" aria-hidden="true"></canvas>
+        <svg class="relief" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true" set:html={relief} />
+
+        {(['land', 'port'] as const).map(kind => (
+          <div class="layer" data-sheet={kind}>
+            <svg class="route" viewBox={`0 0 ${SIZE[kind][0]} ${SIZE[kind][1]}`} preserveAspectRatio="none" aria-hidden="true">
+              <path d={route(kind)} />
+            </svg>
+            <ol class="stops">
+              {spots(kind).map((s, i) => (
+                <li class="stop" data-slug={STOPS[i].slug} data-side={s.side} style={`left: ${s.u * 100}%; top: ${s.v * 100}%`}>
+                  <span class="mark" aria-hidden="true">△</span>
+                  <span class="slip">
+                    <span class="num">{pad(i + 1)}</span>
+                    <span class="name">{STOPS[i].written ? <a href="#">{STOPS[i].title}</a> : <ComingSoon>{STOPS[i].title}</ComingSoon>}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ))}
+
+        <div class="pin-wrap">
+          <button class="pin" type="button" aria-pressed="false" aria-describedby="pin-card" aria-label={`${place.name} : voir la vue aérienne`} data-on={`${place.name} : revenir au relief`} data-off={`${place.name} : voir la vue aérienne`}>
+            <svg viewBox="0 0 24 32" aria-hidden="true">
+              <ellipse class="pin-ground" cx="12" cy="29.5" rx="5" ry="1.6" />
+              <path class="pin-body" d="M12 27 C12 27 3.5 17.5 3.5 11.5 A8.5 8.5 0 0 1 20.5 11.5 C20.5 17.5 12 27 12 27 Z" />
+              <rect class="pin-eye" x="9.5" y="9" width="5" height="5" />
+            </svg>
+          </button>
+          <p class="pin-card" id="pin-card" role="tooltip">
+            <span class="pc-coords">{coords}</span>
+            <span class="pc-name" lang="fr">{place.name}, {place.region}.</span>
+            <span class="pc-line" lang="fr">{place.line}</span>
+          </p>
+        </div>
+      </div>
+    </Plate>
+  </div>
+  <p class="legend" lang="fr">
+    <span class="leg-key" aria-hidden="true">△ à venir</span>
+    <span class="leg-key leg-trail" aria-hidden="true">l’itinéraire</span>
+    <span class="leg-src">Relief et photo © IGN, Licence Ouverte Etalab 2.0. Courbes tous les {String(meta.interval).replace('.', ',')}&nbsp;m, de {meta.min} à {meta.max}&nbsp;m.</span>
+  </p>
+
+  <section class="itin" aria-labelledby="itin-title">
+    <h2 id="itin-title" class="itin-title">Itinéraire</h2>
+    <ol class="rows">
+      {STOPS.map((s, i) => (
+        <li class="row" data-slug={s.slug} data-written={s.written ? 'on' : 'off'}>
+          <span class="ref">{pad(i + 1)}</span>
+          <span class="row-term" lang="fr">{s.written ? <a href="#">{s.title}</a> : <ComingSoon>{s.title}</ComingSoon>}</span>
+          <span class="row-gloss" lang="fr">{s.pitch}</span>
+          <span class="row-state">{s.written ? 'Lire ↗' : 'À venir'}</span>
+        </li>
+      ))}
+    </ol>
+  </section>
+</div>
+
+<script>
+  import { BAYER4 } from '../../../lib/trame'
+
+  // a row of the itinerary lights its stop on the sheet
+  for (const row of document.querySelectorAll<HTMLElement>('.itin .row')) {
+    const stops = document.querySelectorAll<HTMLElement>(`.stop[data-slug="${row.dataset.slug}"]`)
+    const on = (hot: boolean) => (): void => stops.forEach(p => p.toggleAttribute('data-hot', hot))
+    row.addEventListener('mouseenter', on(true))
+    row.addEventListener('mouseleave', on(false))
+    row.addEventListener('focusin', on(true))
+    row.addEventListener('focusout', on(false))
+  }
+
+  /*
+   * The pin. Pressed, the relief gives way to the aerial photo: a paper veil over the photo
+   * opens cell by cell, in the order of the trame (Bayer 4×4) and from the pin outwards, in
+   * steps, while the contours withdraw. Pressed again, the veil closes. Reduced motion: the
+   * view changes at once.
+   */
+  const terrain = document.querySelector<HTMLElement>('.series .terrain')
+  const pin = terrain?.querySelector<HTMLButtonElement>('.pin')
+  const img = terrain?.querySelector<HTMLImageElement>('.ortho')
+  const veil = terrain?.querySelector<HTMLCanvasElement>('.veil')
+  if (terrain && pin && img && veil) {
+    const CELL = 5
+    const DURATION = 1100
+    const STEPS = 14
+    const still = matchMedia('(prefers-reduced-motion: reduce)')
+    let shown = 0
+    let target = 0
+    let frame = 0
+    let order: Float32Array | null = null
+    let cols = 0
+    let rows = 0
+
+    const load = (): Promise<void> => {
+      if (!img.src)
+        img.src = img.dataset.src!
+      return img.decode().catch(() => {})
+    }
+    pin.addEventListener('pointerenter', () => void load(), { once: true })
+    pin.addEventListener('focus', () => void load(), { once: true })
+
+    // each cell's turn to open: mostly its distance from the pin, broken by the trame
+    function measure(): void {
+      const r = terrain!.getBoundingClientRect()
+      cols = Math.ceil(r.width / CELL)
+      rows = Math.ceil(r.height / CELL)
+      veil!.width = cols
+      veil!.height = rows
+      const p = pin!.getBoundingClientRect()
+      const px = (p.left + p.width / 2 - r.left) / CELL
+      const py = (p.top + p.height / 2 - r.top) / CELL
+      const far = Math.hypot(Math.max(px, cols - px), Math.max(py, rows - py))
+      order = new Float32Array(cols * rows)
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++)
+          order[y * cols + x] = 0.7 * Math.hypot(x - px, y - py) / far + 0.3 * (BAYER4[(y % 4) * 4 + (x % 4)] + 0.5) / 16
+      }
+    }
+
+    function paint(t: number): void {
+      terrain!.style.setProperty('--relief', String(Math.max(0, 1 - t * 1.6)))
+      terrain!.dataset.view = t > 0.5 ? 'photo' : 'relief'
+      terrain!.toggleAttribute('data-photo', t > 0)
+      const g = veil!.getContext('2d')!
+      g.clearRect(0, 0, cols, rows)
+      if (t <= 0 || t >= 1 || !order)
+        return
+      g.fillStyle = getComputedStyle(terrain!).backgroundColor
+      for (let i = 0; i < order.length; i++) {
+        if (order[i] >= t)
+          g.fillRect(i % cols, Math.floor(i / cols), 1, 1)
+      }
+    }
+
+    function run(): void {
+      cancelAnimationFrame(frame)
+      if (still.matches) {
+        shown = target
+        paint(shown)
+        return
+      }
+      measure()
+      const from = shown
+      const start = performance.now()
+      const tick = (now: number): void => {
+        const k = Math.min(1, Math.floor((now - start) / DURATION * STEPS) / STEPS)
+        shown = from + (target - from) * k
+        paint(shown)
+        if (k < 1)
+          frame = requestAnimationFrame(tick)
+      }
+      frame = requestAnimationFrame(tick)
+    }
+
+    let quiet = 0
+    pin.addEventListener('click', async () => {
+      const on = pin.getAttribute('aria-pressed') !== 'true'
+      pin.setAttribute('aria-pressed', String(on))
+      pin.setAttribute('aria-label', (on ? pin.dataset.on : pin.dataset.off)!)
+      // on a touch screen there is no hover: the card shows a moment after the press
+      terrain.toggleAttribute('data-tell', true)
+      clearTimeout(quiet)
+      quiet = window.setTimeout(() => terrain.removeAttribute('data-tell'), 2600)
+      if (on)
+        await load()
+      target = on ? 1 : 0
+      run()
+    })
+  }
+</script>
+
+<style>
+  /* ---- head ---- */
+  .head {
+    margin-top: var(--space-3xl);
+  }
+  .meta {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: var(--fs-label);
+    letter-spacing: var(--tr-label);
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .title {
+    margin: var(--space-s) 0 0;
+    font-family: var(--display);
+    font-weight: var(--w-regular);
+    font-size: clamp(56px, 11vw, 160px); /* TODO token: the series title */
+    line-height: 0.84;
+    letter-spacing: var(--tr-hero);
+    text-transform: uppercase;
+  }
+  .title-note {
+    margin: var(--space-xs) 0 0;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: var(--fs-body-sm);
+    color: var(--ink-3);
+  }
+  .lede {
+    max-width: 40ch;
+    margin: var(--space-l) 0 0;
+    font-family: var(--serif);
+    font-size: var(--fs-lead-intro);
+    line-height: var(--lh-lead);
+    color: var(--ink-2);
+  }
+
+  /* ---- the sheet: the terrain fills the plate up to its frame ---- */
+  .sheet {
+    margin: var(--space-3xl) var(--plate-overshoot) 0;
+  }
+  .terrain {
+    position: relative;
+    margin: calc(-1 * var(--cell));
+    aspect-ratio: 3 / 2;
+    overflow: hidden;
+    background: var(--paper);
+    --relief: 1;
+  }
+  @media (max-width: 760px) {
+    .terrain { aspect-ratio: 3 / 4; }
+  }
+  .ortho,
+  .veil,
+  .relief {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .ortho {
+    object-fit: cover;
+    visibility: hidden;
+  }
+  .terrain[data-photo] .ortho { visibility: visible; }
+  .veil { image-rendering: pixelated; }
+
+  .relief {
+    color: var(--accent);
+    opacity: var(--relief);
+  }
+  .relief :global(.iso) {
+    fill: none;
+    stroke: currentColor;
+    stroke-opacity: 0.34;
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+  .relief :global(.iso.idx) {
+    stroke-opacity: 0.72;
+    stroke-width: 1.4;
+  }
+
+  .layer {
+    position: absolute;
+    inset: 0;
+  }
+  .layer[data-sheet='port'] { display: none; }
+  @media (max-width: 760px) {
+    .layer[data-sheet='land'] { display: none; }
+    .layer[data-sheet='port'] { display: block; }
+  }
+  .route {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .route path {
+    fill: none;
+    stroke: var(--ink-2);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-dasharray: 0.5 7;
+    vector-effect: non-scaling-stroke;
+    transition: stroke var(--dur-base);
+  }
+  /* on the photo the trail is drawn in paper, as a road on an aerial view */
+  .terrain[data-view='photo'] .route path { stroke: var(--paper); stroke-width: 2.4; }
+
+  .stops {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* a stop: its mark on the route, on a square of paper that cuts the trail, and its name on a
+     slip on the outer side of the turn */
+  .stop {
+    position: absolute;
+    z-index: 1;
+    width: 0;
+    height: 0;
+  }
+  .mark {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    background: var(--paper);
+    transform: translate(-50%, -50%);
+    font-size: 12px;
+    line-height: 1;
+    color: var(--ink-2);
+  }
+  .slip {
+    position: absolute;
+    display: flex;
+    gap: var(--space-optical-6);
+    align-items: baseline;
+    padding: 2px 6px;
+    background: var(--paper);
+    white-space: nowrap;
+    outline: 1px solid transparent;
+    transition: background var(--dur-base), outline-color var(--dur-base);
+  }
+  .stop[data-side='above'] .slip { bottom: 12px; left: 0; transform: translateX(-50%); }
+  .stop[data-side='below'] .slip { top: 12px; left: 0; transform: translateX(-50%); }
+  .stop[data-side='left'] .slip { right: 14px; top: 0; transform: translateY(-50%); }
+  .stop[data-side='right'] .slip { left: 14px; top: 0; transform: translateY(-50%); }
+  .stop[data-hot] .slip { background: var(--paper-2); outline-color: var(--ink-2); }
+
+  .num {
+    font-family: var(--mono);
+    font-size: var(--fs-micro);
+    letter-spacing: var(--tr-micro);
+    color: var(--ink-3);
+  }
+  .name {
+    font-family: var(--mono);
+    font-size: var(--fs-label);
+    line-height: 1.35;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+  .name :global(.word),
+  .row-term :global(.word) {
+    color: inherit;
+    text-decoration-thickness: 1px;
+    text-decoration-color: var(--line-strong);
+  }
+
+  /* ---- the pin ---- */
+  .pin-wrap {
+    position: absolute;
+    right: var(--space-s);
+    bottom: var(--space-s);
+    z-index: 2;
+  }
+  .pin {
+    --cx-len: var(--cross-size);
+    --cx-w: var(--cross-weight);
+    --cx-out: var(--cross-out);
+    --cx-mid: calc((var(--cx-len) - var(--cx-w)) / 2);
+    --cx-bar: linear-gradient(var(--ink-2) 0 0);
+
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--ink);
+    cursor: pointer;
+    transition: background var(--dur-base), border-color var(--dur-base);
+  }
+  /* D2: the corner crosses are the signal of hover and focus */
+  .pin::before,
+  .pin::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--cx-out));
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--dur-fast) ease;
+    background-repeat: no-repeat;
+    background-image: var(--cx-bar), var(--cx-bar), var(--cx-bar), var(--cx-bar);
+  }
+  .pin::before {
+    background-size: var(--cx-w) var(--cx-len);
+    background-position: left var(--cx-mid) top 0, right var(--cx-mid) top 0, left var(--cx-mid) bottom 0, right var(--cx-mid) bottom 0;
+  }
+  .pin::after {
+    background-size: var(--cx-len) var(--cx-w);
+    background-position: left 0 top var(--cx-mid), right 0 top var(--cx-mid), left 0 bottom var(--cx-mid), right 0 bottom var(--cx-mid);
+  }
+  .pin:hover,
+  .pin:focus-visible,
+  .pin[aria-pressed='true'] {
+    background: var(--paper-2);
+    border-color: var(--ink-2);
+  }
+  .pin:hover::before,
+  .pin:hover::after,
+  .pin:focus-visible::before,
+  .pin:focus-visible::after {
+    opacity: 1;
+  }
+  .pin:focus-visible { outline: none; }
+
+  .pin svg {
+    width: 20px;
+    height: 27px;
+    overflow: visible;
+  }
+  .pin-body {
+    fill: var(--paper);
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linejoin: miter;
+  }
+  .pin[aria-pressed='true'] .pin-body { fill: var(--ink); }
+  .pin-eye { fill: currentColor; }
+  .pin[aria-pressed='true'] .pin-eye { fill: var(--paper); }
+  .pin-ground {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1;
+    opacity: 0.5;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  /* the invitation: now and then the pin rises a little and settles back, its shadow on the
+     ground widening as it lands; a long rest between, nothing blinks */
+  @media (prefers-reduced-motion: no-preference) {
+    .pin-body,
+    .pin-eye { animation: pin-hop 5.2s cubic-bezier(0.3, 0, 0.3, 1) 1.4s infinite; }
+    .pin-ground { animation: pin-shadow 5.2s cubic-bezier(0.3, 0, 0.3, 1) 1.4s infinite; }
+    .pin:hover .pin-body,
+    .pin:hover .pin-eye,
+    .pin:hover .pin-ground,
+    .pin[aria-pressed='true'] .pin-body,
+    .pin[aria-pressed='true'] .pin-eye,
+    .pin[aria-pressed='true'] .pin-ground { animation: none; }
+  }
+  @keyframes pin-hop {
+    0%, 14%, 100% { transform: translateY(0); }
+    5% { transform: translateY(-3px); }
+    9% { transform: translateY(0); }
+    11% { transform: translateY(-1px); }
+  }
+  @keyframes pin-shadow {
+    0%, 14%, 100% { transform: scaleX(1); opacity: 0.5; }
+    5% { transform: scaleX(0.6); opacity: 0.25; }
+    9% { transform: scaleX(1.15); opacity: 0.6; }
+  }
+
+  /* the card: where this is, on a slip of paper above the pin */
+  .pin-card {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 10px);
+    display: grid;
+    gap: 2px;
+    width: max-content;
+    max-width: min(30ch, 62vw);
+    margin: 0;
+    padding: var(--space-xs) var(--space-s);
+    border: 1px solid var(--ink-2);
+    background: var(--paper);
+    opacity: 0;
+    transform: translateY(4px);
+    pointer-events: none;
+    transition: opacity var(--dur-base), transform var(--dur-base);
+  }
+  .pin-wrap:has(.pin:hover) .pin-card,
+  .pin-wrap:has(.pin:focus-visible) .pin-card,
+  .terrain[data-tell] .pin-card {
+    opacity: 1;
+    transform: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pin-card { transition: none; transform: none; }
+  }
+  .pc-coords {
+    font-family: var(--mono);
+    font-size: var(--fs-tag);
+    letter-spacing: 0.04em;
+    color: var(--ink);
+  }
+  .pc-name {
+    font-family: var(--serif);
+    font-size: var(--fs-body-sm);
+    line-height: var(--lh-body-tight);
+    color: var(--ink);
+  }
+  .pc-line {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: var(--fs-body-xs);
+    line-height: var(--lh-body-tight);
+    color: var(--ink-3);
+  }
+
+  /* ---- under the sheet ---- */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs) var(--space-l);
+    align-items: baseline;
+    margin: var(--space-m) 0 0;
+  }
+  .leg-key {
+    font-family: var(--mono);
+    font-size: var(--fs-micro);
+    letter-spacing: var(--tr-micro);
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .leg-trail::before {
+    content: '· · · ';
+    color: var(--ink-2);
+    letter-spacing: 0;
+  }
+  .leg-src {
+    margin-left: auto;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: var(--fs-body-xs);
+    color: var(--ink-3);
+  }
+
+  .itin { margin-top: var(--rhythm-section); }
+  .itin-title {
+    margin: 0 0 var(--space-ml);
+    font-family: var(--display);
+    font-weight: var(--w-regular);
+    font-size: var(--fs-shead);
+    line-height: var(--lh-shead);
+    text-transform: uppercase;
+  }
+  .rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--ink);
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 4ch minmax(14ch, 16rem) 1fr auto;
+    gap: var(--space-xl);
+    align-items: baseline;
+    padding: var(--space-m) 0;
+    border-bottom: 1px solid var(--line);
+    transition: background var(--dur-base);
+  }
+  .row:hover { background: var(--paper-2); }
+  .ref,
+  .row-state {
+    font-family: var(--mono);
+    font-size: var(--fs-data);
+    letter-spacing: var(--tr-data);
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .row-term {
+    font-family: var(--sans);
+    font-weight: var(--w-semibold);
+    font-size: var(--fs-title);
+    line-height: var(--lh-title);
+    letter-spacing: var(--tr-title);
+    color: var(--ink-2);
+  }
+  .row-gloss {
+    font-family: var(--serif);
+    font-size: var(--fs-body-sm);
+    line-height: var(--lh-body-tight);
+    color: var(--ink-2);
+  }
+
+  @media (max-width: 760px) {
+    .slip { padding: 2px 4px; }
+    .name { letter-spacing: 0.02em; }
+    .terrain[data-view='photo'] .route path { stroke-width: 2.8; }
+    .leg-src { margin-left: 0; }
+    .row {
+      grid-template-columns: 3ch 1fr;
+      gap: var(--space-2xs) var(--space-s);
+    }
+    .row-gloss,
+    .row-state { grid-column: 2; }
+  }
+</style>

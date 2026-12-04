@@ -1,48 +1,27 @@
 ---
 /**
- * DS (dev only): the directions for the « AI glossary » series page, side by side to
- * be chosen. Each opens on its own page, at full width and on the phone. The third, « Le
- * dictionnaire » (/ds/ai-glossary-dictionary), stays in the code but is out of the running.
+ * DS (dev only): the AI glossary series page, « Les planches », the direction Pierrick kept
+ * (04/12/2026). See `GlossaryPlates`. The other studies stay in the code: « La carte »
+ * (/ds/ai-glossary-map, the base of /ds/series-survivre) and « Le dictionnaire »
+ * (/ds/ai-glossary-dictionary). Not wired to any content, no production route.
  */
-import CollCard from '../../components/CollCard.astro'
-import Grid from '../../components/primitives/Grid.astro'
-import Lede from '../../components/primitives/Lede.astro'
+import GlossaryPlates from '../../components/ds/glossary/GlossaryPlates.astro'
+import StudyBar from '../../components/ds/glossary/StudyBar.astro'
+import Masthead from '../../components/Masthead.astro'
 import Section from '../../components/primitives/Section.astro'
-import MonoLabel from '../../components/print/MonoLabel.astro'
-import SectionHead from '../../components/SectionHead.astro'
+import SiteFooter from '../../components/SiteFooter.astro'
 import BaseLayout from '../../layouts/BaseLayout.astro'
-
-const DIRECTIONS = [
-  {
-    href: '/ds/ai-glossary-plates',
-    title: 'Les planches',
-    tag: 'Trame',
-    description: 'Une planche tramée par mot, comme un livre de sciences naturelles, avec sa prononciation. L’impression dit l’état : le mot écrit est imprimé, les autres sont sous-encrés, et la presse tourne au survol (au défilement sur téléphone).',
-  },
-  {
-    href: '/ds/ai-glossary-map',
-    title: 'La carte',
-    tag: 'Topo',
-    description: 'Le topo du blog passe au premier plan : un sommet par mot, rangé dans la colonne de sa famille, un sentier entre deux mots qui se répondent, et la liste des billets sous la carte.',
-  },
-]
 ---
 
-<BaseLayout title="AI glossary, deux directions — exhale DS" noindex>
+<BaseLayout title="AI glossary, les planches — exhale DS" noindex>
+  <StudyBar name="Les planches" />
   <Section as="header" rhythm="none">
-    <MonoLabel>DS · Série · AI glossary</MonoLabel>
+    <Masthead currentPath="/writing" />
   </Section>
-  <Section>
-    <SectionHead title="AI glossary" meta="[ Deux directions ]" titleAs="h1" />
-    <Lede>
-      La page d’accueil de la série, un lexique qui se consulte, avec le même contenu dans les deux. Les six emblèmes des planches et les quatre familles de la carte sont des propositions, à valider mot par mot.
-    </Lede>
-  </Section>
-  <Section>
-    <Grid cols={2}>
-      {DIRECTIONS.map(d => (
-        <CollCard tag={d.tag} title={d.title} description={d.description} footer="Ouvrir" href={d.href} />
-      ))}
-    </Grid>
-  </Section>
+  <main>
+    <Section rhythm="none">
+      <GlossaryPlates />
+    </Section>
+  </main>
+  <SiteFooter />
 </BaseLayout>
